@@ -1,6 +1,6 @@
 import { chooseDbFolder, getDbPath, setConfig } from "@/lib/db/dbManager";
 import { t } from "i18next";
-import { Dispatch, SetStateAction, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import {
   Select,
@@ -14,12 +14,14 @@ import {
   getCurrentLanguage,
   getLanguages,
 } from "@/lib/i18n";
+import { applyTheme, toTheme, type Theme } from "@/lib/theme";
+import { isMobile } from "@/lib/platform";
 import { CheckCircle2 } from "lucide-react";
 
-export function FirstStartScreen({ show }: { show: Dispatch<SetStateAction<boolean>> }) {
+export function FirstStartScreen({ onDone }: { onDone: () => Promise<void> }) {
   const [dbPath, setDbPath] = useState<string>("");
-  const [language, setLanguage] = useState<string>("");
-  const [theme, setTheme] = useState<string>("");
+  const [language, setLanguage] = useState<string>(getCurrentLanguage());
+  const [theme, setTheme] = useState<Theme>("system");
   const languages = getLanguages();
 
   useEffect(() => {
@@ -29,41 +31,19 @@ export function FirstStartScreen({ show }: { show: Dispatch<SetStateAction<boole
     getInfo();
   }, []);
 
-  async function changeTheme(theme: string) {
-    setTheme(theme);
-    if (theme === "system") {
-      localStorage.removeItem("theme");
-    } else {
-      localStorage.theme = theme ?? "system";
-    }
-    document.documentElement.classList.toggle(
-      "dark",
-      localStorage.theme === "dark" ||
-        (!("theme" in localStorage) &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches),
-    );
-  }
-
-  async function saveTheme(theme: string) {
-    if (theme === "system") {
-      await setConfig("theme", "system");
-    } else {
-      await setConfig("theme", theme ?? "system");
-    }
-  }
-
-  function saveParams() {
-    changeLanguage(language);
-    saveTheme(theme);
-    show(false)
+  async function saveParams() {
+    await changeLanguage(language);
+    await setConfig("theme", theme);
+    await setConfig("dbFolder", dbPath || (await getDbPath()));
+    await onDone();
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 z-50 p-6">
-      <div className="w-full max-w-2xl space-y-8 animate-fade-in">
+    <div className="fixed inset-0 flex overflow-y-auto bg-linear-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 z-50 p-4 sm:p-6">
+      <div className="m-auto w-full max-w-2xl space-y-6 sm:space-y-8 animate-fade-in">
         {/* Header */}
-        <div className="text-center space-y-2 mb-12">
-          <h1 className="text-5xl font-bold bg-linear-to-r from-blue-600 to-blue-800 dark:from-blue-400 dark:to-blue-600 bg-clip-text text-transparent">
+        <div className="text-center space-y-2 mb-6 sm:mb-12">
+          <h1 className="text-3xl sm:text-5xl font-bold bg-linear-to-r from-blue-600 to-blue-800 dark:from-blue-400 dark:to-blue-600 bg-clip-text text-transparent">
             {t("Welcome")}
           </h1>
           <p className="text-slate-600 dark:text-slate-400 text-lg">
@@ -85,7 +65,7 @@ export function FirstStartScreen({ show }: { show: Dispatch<SetStateAction<boole
                 changeLanguage(value);
                 setLanguage(value);
               }}
-              defaultValue={getCurrentLanguage()}
+              value={language}
             >
               <SelectTrigger className="w-full">
                 <SelectValue
@@ -112,9 +92,10 @@ export function FirstStartScreen({ show }: { show: Dispatch<SetStateAction<boole
             </div>
             <Select
               onValueChange={(value) => {
-                changeTheme(value);
+                setTheme(toTheme(value));
+                applyTheme(toTheme(value));
               }}
-              defaultValue={localStorage.theme}
+              value={theme}
             >
               <SelectTrigger className="w-full">
                 <SelectValue placeholder={"Theme"} />
@@ -127,7 +108,8 @@ export function FirstStartScreen({ show }: { show: Dispatch<SetStateAction<boole
             </Select>
           </div>
 
-          {/* Database Path Selection */}
+          {/* Database Path Selection: mobile apps can only use their own folder */}
+          {!isMobile && (
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md p-6 border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-shadow duration-300">
             <div className="flex items-center gap-3 mb-4">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
@@ -147,15 +129,14 @@ export function FirstStartScreen({ show }: { show: Dispatch<SetStateAction<boole
               {t("ChooseOtherPath")}
             </Button>
           </div>
+          )}
         </div>
 
         {/* Action Button */}
         <div className="pt-6">
           <Button
             className="w-full bg-linear-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2"
-            onClick={async () => {
-              saveParams();
-            }}
+            onClick={saveParams}
           >
             <CheckCircle2 className="w-5 h-5" />
             {t("LetsGo")}

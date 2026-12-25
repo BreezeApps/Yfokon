@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Yfokon</string>
-    <string name="main_activity_title">Yfokon</string>
+    <string name="app_name" translatable="false">"Yfokon"</string>
+    <string name="main_activity_title" translatable="false">"Yfokon"</string>
 </resources>

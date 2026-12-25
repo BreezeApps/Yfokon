@@ -1,6 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
-    <style name="Theme.yfokon" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+    <style name="Theme.yfokon" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Same color as the tab bar, visible behind the system bars -->
+        <item name="android:windowBackground">@color/window_background</item>
     </style>
 </resources>

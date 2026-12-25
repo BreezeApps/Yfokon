@@ -189,7 +189,7 @@ export function getLanguages() {
  * "en" for English, "es" for Spanish, "fr" for French, etc.
  */
 export async function changeLanguage(language: string) {
-  i18n.changeLanguage(language);
+  await i18n.changeLanguage(language);
   await setConfig("lang", language)
 }
 

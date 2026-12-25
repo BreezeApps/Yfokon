@@ -1,7 +1,7 @@
 import { Document, Page, Text, View, StyleSheet, Svg, Rect, Path } from '@react-pdf/renderer';
 import { Task } from '../../lib/types/Task';
 import { getDate } from '../../lib/i18n';
-import { useTranslation } from 'react-i18next';
+import { t } from 'i18next';
 import { Collection } from '../../lib/types/Collection';
 
 const styles = StyleSheet.create({
@@ -39,7 +39,6 @@ const Checkbox = ({ checked }: { checked: boolean }) => (
 );
 
 function createTableHeader() {
-  const { t } = useTranslation();
   return (
     <View style={styles.tableRow} fixed>
 
@@ -63,7 +62,6 @@ function createTableHeader() {
 };
 
 function createTableRow(task: Task) {
-  const { t } = useTranslation();
   return (
     <View style={styles.tableRow}>
 

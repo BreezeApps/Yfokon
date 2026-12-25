@@ -14,6 +14,22 @@ import {
   SelectValue,
 } from "./ui/select";
 import { chooseDbFolder, getConfig, getDbPath, setConfig, setDbFolder } from "@/lib/db/dbManager";
+import {
+  applyFontSize,
+  DEFAULT_FONT_SIZE,
+  FONT_SIZES,
+  toFontSize,
+  type FontSize,
+} from "@/lib/fontSize";
+import { areNotificationsEnabled } from "@/lib/dueNotifications";
+import {
+  isPermissionGranted,
+  requestPermission,
+} from "@tauri-apps/plugin-notification";
+import { Checkbox } from "./ui/checkbox";
+import { applyTheme, toTheme, type Theme } from "@/lib/theme";
+import { useBackButton } from "@/Hooks/useBackButton";
+import { isMobile } from "@/lib/platform";
 import { AboutPage } from "./AboutPage";
 
 type props = {
@@ -21,97 +37,71 @@ type props = {
   show: boolean;
   setShow: (show: boolean) => void;
   reloadDb: () => Promise<void>;
+  onSaved: () => void;
 };
 
 /**
  * The `ConfigPage` function handles configuration settings, including theme
- * selection, language selection, and advanced settings like database path, backup creation, and backup
+ * selection, language selection, font size selection, and advanced settings like database path, backup creation, and backup
  * import.
  */
-export function ConfigPage({ dbService, show, setShow, reloadDb }: props) {
-  const [checkedSync, setCheckedSync] = useState(false);
+export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved }: props) {
   const [dbPath, setDbPath] = useState<string | null>("");
   const [language, setLanguage] = useState<string>("");
-  const [theme, setTheme] = useState<string>("");
-  const [urlSync, setUrlSync] = useState<string | null>("");
-  const [firstReload, setFirstReload] = useState<boolean>(true);
+  const [theme, setTheme] = useState<Theme>("system");
+  const [fontSize, setFontSize] = useState<FontSize>(DEFAULT_FONT_SIZE);
+  const [notifications, setNotifications] = useState<boolean>(true);
   const [showAbout, setShowAbout] = useState<boolean>(false);
   const { t } = useTranslation();
   const languages = getLanguages();
 
-  async function changeTheme(theme: string) {
-    setTheme(theme)
-    if (theme === "system") {
-      localStorage.removeItem("theme");
-    } else {
-      localStorage.theme = theme ?? "system";
-    }
-    document.documentElement.classList.toggle(
-      "dark",
-      localStorage.theme === "dark" ||
-        (!("theme" in localStorage) &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches),
-    );
-  }
-
-  async function saveTheme(theme: string) {
-    changeTheme(theme)
-    if (theme === "system") {
-      await setConfig("theme", "system");
-    } else {
-      await setConfig("theme", theme ?? "system");
-    }
+  async function loadParams() {
+    setDbPath(await getDbPath());
+    setTheme(toTheme(await getConfig("theme")));
+    setFontSize(toFontSize(await getConfig("fontSize")));
+    setNotifications(await areNotificationsEnabled());
+    setLanguage(getCurrentLanguage());
   }
 
   async function saveParams() {
-    if (await getDbPath() !== dbPath) setDbFolder({ reloadDb, dbService, newPath: dbPath || "" })
-    changeLanguage(language);
-    saveTheme(theme)
-    setShow(false)
+    applyTheme(theme);
+    applyFontSize(fontSize);
+    await setConfig("theme", theme);
+    await setConfig("fontSize", fontSize);
+    await setConfig("notifications", notifications);
+    await changeLanguage(language);
+    if (notifications && !(await isPermissionGranted())) {
+      await requestPermission();
+    }
+    onSaved();
+    setShow(false);
+    if (dbPath && dbPath !== (await getDbPath())) {
+      try {
+        await setDbFolder({ reloadDb, dbService, newPath: dbPath });
+      } catch (error) {
+        await message(String(error), { kind: "error" });
+        setDbPath(await getDbPath());
+      }
+    }
   }
 
   async function cancelSaveParams() {
-    setDbPath(await getDbPath())
-    setLanguage(getCurrentLanguage())
-    localStorage.theme = await getConfig("theme")
-    setTheme(await getConfig("theme") as string || "system")
-    setShow(false)
+    await loadParams();
+    setShow(false);
   }
 
-  useEffect(() => {
-    if (!firstReload) return;
-    setFirstReload(false);
-    async function firstload() {
-      setDbPath(await getDbPath());
-      setCheckedSync(
-        (await dbService.getOptionByKey("syncActive")) === "true"
-          ? true
-          : false,
-      );
-      setUrlSync(await dbService.getOptionByKey("syncUrl"));
-      setTheme(await getConfig("theme") as string || "system")
-      setLanguage(await getConfig("lang") as string || getCurrentLanguage())
-    }
-    firstload();
-  }, [firstReload]);
+  useBackButton(show, cancelSaveParams);
 
   useEffect(() => {
-    async function updateOptions() {
-      await dbService.updateOption(
-        "syncActive",
-        checkedSync === true ? "true" : "false",
-      );
-      await dbService.updateOption("syncUrl", urlSync === null ? "" : urlSync);
-    }
-    updateOptions();
-  }, [checkedSync, urlSync]);
+    loadParams();
+  }, []);
 
   return (
     <>
     <AboutPage show={showAbout} setShow={setShowAbout} />
     <div
       hidden={!show}
-      className={`z-48 top-0 h-full w-full absolute bg-black/50`}
+      className={`z-48 top-0 h-full w-full absolute overflow-y-auto bg-gray-100 dark:bg-gray-950`}
     >
       {/* <Button onClick={() => setShow(false)} variant={"ghost"}>
         <img className="h-6 ml-2" src="/icons/fermer.svg" />
@@ -122,7 +112,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb }: props) {
       >
         <img className="h-6 dark:invert" src="/icons/fermer.svg" />
       </button> */}
-      <h1 className={`mb-8 text-center text-3xl font-bold dark:text-white`}>
+      <h1 className={`my-4 text-center text-3xl font-bold text-gray-900 dark:text-white`}>
         {t("app_config")}
       </h1>
       <form
@@ -137,7 +127,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb }: props) {
             <Label htmlFor="theme">{t("theme")}</Label>
             <Select
               onValueChange={(value) => {
-                setTheme(value);
+                setTheme(toTheme(value));
               }}
               value={theme}
               defaultValue={theme}
@@ -176,6 +166,33 @@ export function ConfigPage({ dbService, show, setShow, reloadDb }: props) {
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="fontSize">{t("font_size")}</Label>
+            <Select
+              onValueChange={(value) => setFontSize(toFontSize(value))}
+              value={fontSize}
+            >
+              <SelectTrigger id="fontSize">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.keys(FONT_SIZES).map((size) => (
+                  <SelectItem key={size} value={size}>
+                    {t(`font_size_${size}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-3 pointer-coarse:min-h-11">
+            <Checkbox
+              id="notifications"
+              className="pointer-coarse:size-6"
+              checked={notifications}
+              onCheckedChange={(checked) => setNotifications(checked === true)}
+            />
+            <Label htmlFor="notifications">{t("Due_Notifications")}</Label>
+          </div>
         </div>
         {/* <div className="space-y-4">
           <h2 className="text-lg font-semibold text-gray-700 dark:text-white">
@@ -184,7 +201,8 @@ export function ConfigPage({ dbService, show, setShow, reloadDb }: props) {
         </div> */}
         <div className="space-y-4">
           <div>
-            <div className="space-y-2">
+            {/* Mobile apps can only keep the database in their own folder */}
+            <div className="space-y-2" hidden={isMobile}>
               {/*<button
                 type="button"
                 id="plugin-button"
@@ -208,6 +226,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb }: props) {
                 id="backup-button"
                 onClick={async () => {
                   const isValid = await dbService.createBackup();
+                  if (isValid === null) return;
                   if (isValid) {
                     message(t("Backup_Success_Title"), {
                       title: t("Backup_Success"),
@@ -238,7 +257,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb }: props) {
         </div>
         <div style={{ width: "100%", display: "flex", justifyContent: "flex-end" }}>
           <Button onClick={() => setShowAbout(true)} style={{ cursor: "pointer" }} className="mr-2">
-            {t("A propos")}
+            {t("About")}
           </Button>
           <Button onClick={() => cancelSaveParams()} style={{ cursor: "pointer" }} className="mr-2">
             {t("Cancel")}

@@ -9,11 +9,6 @@
     "devUrl": "http://localhost:5173",
     "frontendDist": "../dist"
   },
-  "plugins": {
-    "sql": {
-      "preload": ["sqlite:tasks.db"]
-    }
-  },
   "app": {
     "windows": [
       {

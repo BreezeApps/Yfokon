@@ -4,6 +4,7 @@ import { getVersion } from "@tauri-apps/api/app"
 import { useEffect, useState, useMemo } from "react";
 import i18n, { getDate } from "../lib/i18n";
 import { openUrl } from "@tauri-apps/plugin-opener"
+import { useBackButton } from "@/Hooks/useBackButton";
 import { Calendar, Code, User, Mail, Globe, Cross } from "@getpapillon/papicons";
 
 type props = {
@@ -19,6 +20,8 @@ const CONTACT_INFO = {
 export function AboutPage({ show, setShow }: props) {
   const [version, setVersion] = useState<string>("")
   const [buildDateFormatted, setBuildDateFormatted] = useState<string>("")
+
+  useBackButton(show, () => setShow(false));
 
   useEffect(() => {
     if (!show) return; // Only fetch version when modal is shown

@@ -27,7 +27,6 @@ tauri-plugin-dialog = "2.8.4"
 tauri-plugin-notification = "2.3"
 tauri-plugin-sql = { version = "2.3", features = ["sqlite"] }
 tauri-plugin-opener = "2.5"
-tauri-plugin-http = "2.5"
 tauri-plugin-store = "2"
 dirs-next = "=2.0.0"
 # x11 = "2.21.0"

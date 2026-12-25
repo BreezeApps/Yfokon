@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Próximas tareas</string>
+    <string name="widget_empty">No hay tareas pendientes</string>
+    <string name="widget_description">Tus tareas pendientes, las más urgentes primero</string>
+</resources>

@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 dark:bg-secondary dark:text-secondary-foreground dark:hover:bg-secondary/80",
         destructive:
           "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
@@ -47,7 +47,7 @@ function Button({
   }) {
   const Comp = asChild ? Slot : "button"
 
-  if(variant === "default" || variant === null || variant === undefined && localStorage.getItem("theme") === "dark") {
+  if(variant === "default" || variant === null) {
     variant = "secondary"
   }
 

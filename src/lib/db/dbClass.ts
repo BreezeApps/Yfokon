@@ -1,13 +1,15 @@
 import Database from "@tauri-apps/plugin-sql";
 import * as path from '@tauri-apps/api/path';
 import { save, open } from "@tauri-apps/plugin-dialog";
-import { copyFile } from '@tauri-apps/plugin-fs';
+import { copyFile, exists, readFile, remove, writeFile } from '@tauri-apps/plugin-fs';
 
 import { Board } from "../types/Board";
 import { Collection } from "../types/Collection";
 import { Task } from "../types/Task";
 import { setupOptions } from "./setupOptions";
 import { getDbPath } from "./dbManager";
+import { isMobile } from "../platform";
+import { getDownloadPath } from "../downloadPath";
 import { Migrations } from "./migrations";
 
 /* The DatabaseService class provides methods for interacting with a database, including
@@ -33,7 +35,7 @@ export class DatabaseService {
     await this.db?.execute("PRAGMA foreign_keys = ON;");
     // await this.db?.execute("PRAGMA locking_mode = EXCLUSIVE")
     await migrations.runMigrations()
-    if (await this.getBoardById(1) === null) {
+    if ((await this.getAllBoards()).length === 0) {
       await this.createDbBase()
     }
   }
@@ -42,14 +44,36 @@ export class DatabaseService {
     await this.db?.close()
   }
 
-  async createBackup(): Promise<boolean> {
+  /** Copies the open database to `filePath`, overwriting any file already there. */
+  async copyTo(filePath: string): Promise<void> {
+    if (filePath === await getDbPath()) {
+      throw new Error("Cannot overwrite the database currently in use");
+    }
+    // VACUUM INTO only accepts a missing or empty file
+    if (await exists(filePath)) await writeFile(filePath, new Uint8Array());
+    await this.db!.execute("VACUUM INTO ?;", [filePath]);
+  }
+
+  /** Returns `null` when the user cancels. */
+  async createBackup(): Promise<boolean | null> {
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, "_");
     const filePath = await save({
-      defaultPath: (await path.downloadDir()) + "/" + `Yfokon_backup_${date}.yfdb`,
+      defaultPath: await getDownloadPath(`Yfokon_backup_${date}.yfdb`),
     });
-    if (!filePath) return false;
+    if (!filePath) return null;
     try {
-      await this.db?.execute(`VACUUM INTO '${filePath}';`);
+      if (isMobile) {
+        // Mobile systems return a URI, which SQLite cannot open: go through a private file
+        const tempPath = await path.join(await path.appConfigDir(), "backup.tmp.yfdb");
+        try {
+          await this.copyTo(tempPath);
+          await writeFile(filePath, await readFile(tempPath));
+        } finally {
+          await remove(tempPath);
+        }
+      } else {
+        await this.copyTo(filePath);
+      }
     } catch (error) {
       console.error("Error creating backup:", error);
       return false;
@@ -93,12 +117,12 @@ export class DatabaseService {
 
   async createDbBase(): Promise<void> {
     await setupOptions(this.db!)
-    await this.createBoard({ id: 0, name: "Premier Onglet", color: "" });
-    await this.createBoard({ id: 0, name: "Deuxieme Onglet", color: "" });
-    await this.createCollection({ id: 0, board_id: 1, names: "Premiere Liste", color: "" })
-    await this.createCollection({ id: 0, board_id: 1, names: "Deuxieme Liste", color: "" })
-    await this.createTask({ id: 0, collection_id: 1, names: "Premiere Tache", due_date: new Date(), status: "pending", task_order: 0, descriptions: "Ceci est la premiere tache" })
-    await this.createTask({ id: 0, collection_id: 1, names: "Deuxieme Tache", due_date: new Date(), status: "pending", task_order: 0, descriptions: "Ceci est la deuxieme tache" })
+    const boardId = await this.createBoard({ id: 0, name: "Premier Onglet", color: null });
+    await this.createBoard({ id: 0, name: "Deuxieme Onglet", color: null });
+    const collectionId = await this.createCollection({ id: 0, board_id: boardId, names: "Premiere Liste", color: null })
+    await this.createCollection({ id: 0, board_id: boardId, names: "Deuxieme Liste", color: null })
+    await this.createTask({ id: 0, collection_id: collectionId, names: "Premiere Tache", due_date: new Date(), status: "pending", task_order: 0, descriptions: "Ceci est la premiere tache" })
+    await this.createTask({ id: 0, collection_id: collectionId, names: "Deuxieme Tache", due_date: new Date(), status: "pending", task_order: 1, descriptions: "Ceci est la deuxieme tache" })
   }
 
   /* ==================== OPTIONS ==================== */
@@ -124,8 +148,15 @@ export class DatabaseService {
   }
 
   /* ==================== BOARDS ==================== */
-  async createBoard(board: Board): Promise<void> {
-    await this.db?.execute("INSERT INTO boards (name, color) VALUES (?, ?);", [board.name, board.color]);
+  /** Runs an INSERT and returns the id of the new row. */
+  private async insert(query: string, values: unknown[]): Promise<number> {
+    const id = (await this.db!.execute(query, values)).lastInsertId;
+    if (id === undefined) throw new Error("INSERT returned no id");
+    return id;
+  }
+
+  async createBoard(board: Board): Promise<number> {
+    return await this.insert("INSERT INTO boards (name, color) VALUES (?, ?);", [board.name, board.color]);
   }
 
   async updateBoard(board: Board): Promise<void> {
@@ -146,8 +177,8 @@ export class DatabaseService {
   }
 
   /* ==================== COLLECTIONS ==================== */
-  async createCollection(collection: Collection): Promise<void> {
-    await this.db?.execute("INSERT INTO collections (board_id, names, color) VALUES (?, ?, ?);", [collection.board_id, collection.names, collection.color ?? null]);
+  async createCollection(collection: Collection): Promise<number> {
+    return await this.insert("INSERT INTO collections (board_id, names, color) VALUES (?, ?, ?);", [collection.board_id, collection.names, collection.color ?? null]);
   }
 
   async updateCollection(collection: Collection): Promise<void> {
@@ -186,10 +217,18 @@ export class DatabaseService {
     );
   }
 
-  async updateTaskOrder(task: Task): Promise<void> {
+  async setTaskStatus(id: number, status: Task["status"]): Promise<void> {
+    await this.db?.execute("UPDATE tasks SET status = ? WHERE id = ?;", [status, id]);
+  }
+
+  /** Moves the tasks to the collection and gives them their new position, in a single query. */
+  async updateTasksOrder(collectionId: number, tasks: { id: number; task_order: number }[]): Promise<void> {
+    if (tasks.length === 0) return;
+    const cases = tasks.map(() => "WHEN ? THEN ?").join(" ");
+    const ids = tasks.map(() => "?").join(", ");
     await this.db?.execute(
-      "UPDATE tasks SET task_order = ?, collection_id = ? WHERE id = ?;",
-      [task.task_order, task.collection_id, task.id]
+      `UPDATE tasks SET collection_id = ?, task_order = CASE id ${cases} END WHERE id IN (${ids});`,
+      [collectionId, ...tasks.flatMap((task) => [task.id, task.task_order]), ...tasks.map((task) => task.id)]
     );
   }
 
@@ -203,14 +242,23 @@ export class DatabaseService {
   }
 
   async getAllTasks(): Promise<Task[]> {
-    return (await this.db?.select("SELECT * FROM tasks ORDER BY task_order;")) ?? [];
+    return (await this.db?.select("SELECT * FROM tasks ORDER BY task_order, id;")) ?? [];
   }
 
   async getTasksByCollection(collectionId: number): Promise<Task[]> {
-    return (await this.db?.select("SELECT * FROM tasks WHERE collection_id = ? ORDER BY task_order;", [collectionId])) ?? [];
+    return (await this.db?.select("SELECT * FROM tasks WHERE collection_id = ? ORDER BY task_order, id;", [collectionId])) ?? [];
+  }
+
+  /** Unfinished tasks due after `from`, up to `to` when given, the soonest first. */
+  async getTasksDue(from: Date, to: Date | null, limit = -1): Promise<Task[]> {
+    // Dates are stored in ISO format, so comparing the texts compares the dates
+    return (await this.db?.select(
+      "SELECT * FROM tasks WHERE status IS NOT 'done' AND due_date > ? AND (? IS NULL OR due_date <= ?) ORDER BY due_date LIMIT ?;",
+      [from.toISOString(), to?.toISOString() ?? null, to?.toISOString() ?? null, limit]
+    )) ?? [];
   }
 
   async getTasksByBoard(boardId: number): Promise<Task[]> {
-    return (await this.db?.select("SELECT * FROM tasks WHERE collection_id IN (SELECT id FROM collections WHERE board_id = ?) ORDER BY task_order;", [boardId])) ?? [];
+    return (await this.db?.select("SELECT * FROM tasks WHERE collection_id IN (SELECT id FROM collections WHERE board_id = ?) ORDER BY task_order, id;", [boardId])) ?? [];
   }
 }

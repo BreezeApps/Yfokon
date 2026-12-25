@@ -1,6 +1,6 @@
 import { save, ask } from "@tauri-apps/plugin-dialog";
-import { copyFile, exists, create } from "@tauri-apps/plugin-fs";
-import { join, appConfigDir, BaseDirectory } from "@tauri-apps/api/path";
+import { exists } from "@tauri-apps/plugin-fs";
+import { join, appConfigDir } from "@tauri-apps/api/path";
 import { load } from "@tauri-apps/plugin-store";
 import { DatabaseService } from "./dbClass";
 import { t } from "i18next";
@@ -47,22 +47,18 @@ export async function chooseDbFolder(): Promise<string | null> {
   const folder = await save({
     canCreateDirectories: true,
     defaultPath: prevPath,
+    filters: [{ name: "Yfokon", extensions: ["yfdb"] }],
     title: "Choisissez où stocker votre base de données Yfokon",
   });
 
   if (!folder) return null;
 
-  const split = folder.split(".");
-
-  split[split.length - 1] = "yfdb";
-
-  return split.join(".");
+  return folder.replace(/\.[^./\\]*$/, "") + ".yfdb";
 }
 
 /**
- * The function `setDbFolder` updates the database folder path, closes the current database connection,
- * moves the database file to the new path if it doesn't exist, and reloads the database.
- * @param  - 1. `reloadDb`: A function that reloads the database.
+ * The function `setDbFolder` moves to another database file: it copies the current
+ * database to the new path (or uses the file already there, if the user wants to), then opens it.
  */
 export async function setDbFolder({
   reloadDb,
@@ -73,73 +69,27 @@ export async function setDbFolder({
   dbService: DatabaseService;
   newPath: string;
 }) {
-  const config = await load("config.json");
-  const prevPath = await getDbPath();
-  await dbService.close();
+  const useExisting =
+    (await exists(newPath)) &&
+    (await ask(t("EraseOrUseText"), {
+      okLabel: t("EraseOrUseOk"),
+      cancelLabel: t("EraseOrUseCancel"),
+      kind: "warning",
+      title: t("EraseOrUseTitle"),
+    }));
 
-  await config.set("dbFolder", newPath);
-  await config.save();
-
-  if (!(await exists(await join(newPath)))) {
-    await copyFile(prevPath, await join(newPath));
-  }
-
-  const isUse = await ask(t("EraseOrUseText"), {
-    okLabel: t("EraseOrUseOk"),
-    cancelLabel: t("EraseOrUseCancel"),
-    kind: "warning",
-    title: t("EraseOrUseTitle"),
-  });
-  if (!isUse) {
-    await copyFile(prevPath, await join(newPath));
-  }
-
+  if (!useExisting) await dbService.copyTo(newPath);
+  await setConfig("dbFolder", newPath);
   await reloadDb();
 }
 
-export async function setDbFolderNotLoaded({ newPath }: { newPath: string }) {
-  const config = await load("config.json");
-  const prevPath = await getDbPath();
-
-  await config.set("dbFolder", newPath);
-  await config.save();
-
-  if (!(await exists(await join(newPath)))) {
-    try {
-      await copyFile(prevPath, await join(newPath));
-    } catch (_) {
-      await create(await join(newPath));
-    }
-  }
-  const isUse = await ask(t("EraseOrUseText"), {
-    okLabel: t("EraseOrUseOk"),
-    cancelLabel: t("EraseOrUseCancel"),
-    kind: "warning",
-    title: t("EraseOrUseTitle"),
-  });
-  if (!isUse) {
-    await copyFile(prevPath, await join(newPath));
-  }
-}
-
 /**
- * This function retrieves the database folder path, creates it if it doesn't exist, and
- * returns the path.
- * @returns The `getDbFolder` function returns a Promise that resolves to a string. The function first
- * checks if the `dbFolder` value is null or undefined in the configuration. If it is, it sets the
- * `dbFolder` value to the result of `appConfigDir()`, saves the configuration, and creates a database
- * file named "Yfokon.yfdb" in the app's configuration directory
+ * Returns the path of the database file: the configured one, or the default one in the app's
+ * configuration directory. SQLite creates the file when it opens it.
  */
 export async function getDbPath(): Promise<string> {
-  const config = await load("config.json");
-  const dbFolder = await config.get("dbFolder");
-  if (dbFolder === null || dbFolder === undefined) {
-    await config.set("dbFolder", await appConfigDir() + "/Yfokon.yfdb");
-    await config.save();
-    try {
-      await create("Yfokon.yfdb", { baseDir: BaseDirectory.AppConfig });
-    } catch (_) {}
-    return await appConfigDir();
-  }
-  return dbFolder as string;
+  const dbFolder = await getConfig("dbFolder");
+  return typeof dbFolder === "string" && dbFolder !== ""
+    ? dbFolder
+    : await join(await appConfigDir(), "Yfokon.yfdb");
 }
