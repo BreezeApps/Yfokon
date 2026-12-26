@@ -31,3 +31,7 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Server build
+/server/target/
+.superpowers/
