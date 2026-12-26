@@ -2829,10 +2829,12 @@ name = "yfokon-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "hex",
  "mime_guess",
  "openidconnect",
  "rand 0.10.5",
+ "reqwest",
  "rusqlite",
  "rust-embed",
  "serde",
@@ -2840,7 +2842,6 @@ dependencies = [
  "sha2 0.11.3",
  "tempfile",
  "tokio",
- "tower",
  "tracing",
  "tracing-subscriber",
 ]

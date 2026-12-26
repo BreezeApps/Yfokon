@@ -126,3 +126,13 @@ pub fn renew_epoch(conn: &Connection) -> rusqlite::Result<()> {
     )?;
     Ok(())
 }
+
+pub fn path_in(data_dir: &Path) -> std::path::PathBuf {
+    data_dir.join("yfokon-server.db")
+}
+
+/// Whether the file is a database of this server, in a version it can read.
+pub fn is_ours(conn: &Connection) -> bool {
+    let version = conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+    version == Ok(VERSION) && epoch(conn).is_ok_and(|epoch| !epoch.is_empty())
+}

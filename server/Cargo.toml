@@ -7,7 +7,7 @@ edition = "2024"
 axum = "0.8.9"
 hex = "0.4.3"
 mime_guess = "2.0.5"
-openidconnect = "4.1.0"
+openidconnect = { version = "4.1.0", features = ["accept-string-booleans"] }
 rand = "0.10.5"
 rusqlite = { version = "0.44.0", features = ["bundled", "backup"] }
 rust-embed = "8.14.0"
@@ -19,5 +19,6 @@ tracing = "0.1.45"
 tracing-subscriber = "0.3.24"
 
 [dev-dependencies]
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
 tempfile = "3.27.0"
-tower = { version = "0.5.3", features = ["util"] }
