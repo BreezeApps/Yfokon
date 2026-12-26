@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod api;
 pub mod auth;
 pub mod config;
@@ -58,6 +59,18 @@ impl AppState {
         // A panic rolls its transaction back: the connection stays usable
         self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    /// Whether this address may use the server, from the configuration or the administration page.
+    pub fn is_allowed(&self, email: &str) -> rusqlite::Result<bool> {
+        if self.config.is_allowed(email) {
+            return Ok(true);
+        }
+        self.db().query_row(
+            "SELECT EXISTS (SELECT 1 FROM allowed_emails WHERE email = ?1)",
+            [email.trim().to_lowercase()],
+            |row| row.get(0),
+        )
+    }
 }
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -72,6 +85,14 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/me", get(api::me))
         .route("/api/devices", get(api::devices))
         .route("/api/devices/{id}", delete(api::revoke))
+        .route("/admin", get(admin::home))
+        .route("/admin/allow", post(admin::allow))
+        .route("/admin/disallow", post(admin::disallow))
+        .route("/admin/compact", post(admin::compact))
+        .route("/admin/backup", post(admin::backup))
+        .route("/admin/accounts/{id}", get(admin::account))
+        .route("/admin/accounts/{id}/revoke", post(admin::revoke))
+        .route("/admin/accounts/{id}/delete", post(admin::delete))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .route("/api/sync", post(api::sync).layer(DefaultBodyLimit::max(SYNC_LIMIT)))
         .fallback(web::file)

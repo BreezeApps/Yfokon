@@ -87,7 +87,12 @@ CREATE TABLE tasks (
 CREATE INDEX tasks_collection ON tasks (account_id, collection_uid);
 ";
 
-const VERSION: i64 = 1;
+/// Addresses allowed from the administration page, in lowercase.
+const ALLOWED_EMAILS: &str = "
+CREATE TABLE allowed_emails (email TEXT PRIMARY KEY, added_at INTEGER NOT NULL);
+";
+
+const VERSION: i64 = 2;
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     prepare(Connection::open(path)?)
@@ -100,15 +105,24 @@ pub fn open_in_memory() -> rusqlite::Result<Connection> {
 fn prepare(mut conn: Connection) -> rusqlite::Result<Connection> {
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "foreign_keys", true)?;
-    let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    if version == 0 {
-        let tx = conn.transaction()?;
-        tx.execute_batch(SCHEMA)?;
-        tx.pragma_update(None, "user_version", VERSION)?;
-        renew_epoch(&tx)?;
-        tx.commit()?;
-    }
+    migrate(&mut conn)?;
     Ok(conn)
+}
+
+/// Creates the tables, or adds those that an older version did not have.
+pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if version >= VERSION {
+        return Ok(());
+    }
+    let tx = conn.transaction()?;
+    if version < 1 {
+        tx.execute_batch(SCHEMA)?;
+        renew_epoch(&tx)?;
+    }
+    tx.execute_batch(ALLOWED_EMAILS)?;
+    tx.pragma_update(None, "user_version", VERSION)?;
+    tx.commit()
 }
 
 /// The epoch names the history of this database: devices start again when it changes.
@@ -134,5 +148,6 @@ pub fn path_in(data_dir: &Path) -> std::path::PathBuf {
 /// Whether the file is a database of this server, in a version it can read.
 pub fn is_ours(conn: &Connection) -> bool {
     let version = conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
-    version == Ok(VERSION) && epoch(conn).is_ok_and(|epoch| !epoch.is_empty())
+    version.is_ok_and(|version| (1..=VERSION).contains(&version))
+        && epoch(conn).is_ok_and(|epoch| !epoch.is_empty())
 }

@@ -53,3 +53,8 @@ fn rejects_unreadable_values() {
     assert!(load(&[("OIDC_TRUST_EMAIL", Some("oui"))]).unwrap_err().contains("OIDC_TRUST_EMAIL"));
     assert!(load(&[("OIDC_TRUST_EMAIL", Some("true"))]).unwrap().trust_email);
 }
+
+#[test]
+fn administrators_are_enough_to_start() {
+    assert!(load(&[("ALLOWED_EMAILS", None), ("ADMIN_EMAILS", Some("chef@exemple.fr"))]).is_ok());
+}

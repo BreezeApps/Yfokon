@@ -17,6 +17,8 @@ pub struct Credential {
     pub id: String,
     pub account_id: String,
     pub email: String,
+    /// From a browser, and not from a linked device.
+    pub is_session: bool,
 }
 
 impl FromRequestParts<Arc<AppState>> for Credential {
@@ -39,7 +41,7 @@ impl FromRequestParts<Arc<AppState>> for Credential {
             }
         };
         let credential = find(&state.db(), kind, &token)?.ok_or(ApiError::UNAUTHORIZED)?;
-        if !state.config.is_allowed(&credential.email) {
+        if !state.is_allowed(&credential.email)? {
             return Err(ApiError::FORBIDDEN);
         }
         // Browsers send the cookie by themselves: another site must not be able to use it
@@ -61,7 +63,14 @@ fn find(db: &Connection, kind: &str, token: &str) -> rusqlite::Result<Option<Cre
              JOIN accounts ON accounts.id = account_id
              WHERE token_hash = ?1 AND kind = ?2 AND (expires_at IS NULL OR expires_at > ?3)",
             params![hash_token(token), kind, now],
-            |row| Ok(Credential { id: row.get(0)?, account_id: row.get(1)?, email: row.get(2)? }),
+            |row| {
+                Ok(Credential {
+                    id: row.get(0)?,
+                    account_id: row.get(1)?,
+                    email: row.get(2)?,
+                    is_session: kind == "session",
+                })
+            },
         )
         .optional()?;
     if let Some(credential) = &found {

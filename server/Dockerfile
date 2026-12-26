@@ -12,7 +12,7 @@ COPY src src
 RUN pnpm build:web
 
 FROM rust:1-alpine AS server
-RUN apk add --no-cache build-base
+RUN apk add --no-cache build-base tzdata
 WORKDIR /app/server
 COPY server/Cargo.toml server/Cargo.lock ./
 # Dependencies first: they are only built again when they change
@@ -30,6 +30,8 @@ COPY --from=server /app/server/target/release/yfokon-server /yfokon-server
 FROM scratch
 COPY --from=server /app/server/target/release/yfokon-server /yfokon-server
 COPY --from=server --chown=1000:1000 /data /data
+# For TZ
+COPY --from=server /usr/share/zoneinfo /usr/share/zoneinfo
 USER 1000:1000
 ENV DATA_DIR=/data LISTEN=0.0.0.0:8080
 VOLUME /data

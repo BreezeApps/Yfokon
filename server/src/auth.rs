@@ -165,6 +165,8 @@ macro_rules! client {
 pub struct LoginParams {
     /// Device link to confirm after the login.
     link: Option<String>,
+    /// Present to come back to the administration page.
+    admin: Option<String>,
 }
 
 pub async fn login(
@@ -180,6 +182,7 @@ pub async fn login(
         // Never a free address: it could send the user to another site
         let return_to = match params.link {
             Some(id) if id.chars().all(|c| c.is_ascii_hexdigit()) => format!("/link?id={id}"),
+            _ if params.admin.is_some() => "/admin".to_string(),
             _ => "/".to_string(),
         };
         let client = client!(state, discover(&state).await?);
@@ -338,7 +341,7 @@ fn check_email(state: &AppState, user: &SsoUser) -> Result<String, LoginError> {
         None if state.config.trust_email => {}
         None => return Err(LoginError::MissingVerified),
     }
-    if state.config.is_allowed(&email) { Ok(email) } else { Err(LoginError::NotAllowed) }
+    if state.is_allowed(&email)? { Ok(email) } else { Err(LoginError::NotAllowed) }
 }
 
 /// The account belongs to the user of the SSO: the email may change, or be given to someone else.
