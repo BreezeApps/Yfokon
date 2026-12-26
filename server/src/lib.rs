@@ -9,6 +9,7 @@ pub mod maintenance;
 pub mod pages;
 pub mod session;
 pub mod sync;
+pub mod web;
 
 use std::{
     net::SocketAddr,
@@ -73,6 +74,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/devices/{id}", delete(api::revoke))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .route("/api/sync", post(api::sync).layer(DefaultBodyLimit::max(SYNC_LIMIT)))
+        .fallback(web::file)
         .layer(middleware::from_fn(security_headers))
         .with_state(state)
 }

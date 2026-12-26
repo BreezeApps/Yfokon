@@ -1,8 +1,6 @@
 import { type ReactElement } from "react";
 import { type DocumentProps } from "@react-pdf/renderer";
-import { save } from "@tauri-apps/plugin-dialog";
-import { writeFile } from "@tauri-apps/plugin-fs";
-import { getDownloadPath } from "./downloadPath";
+import { savePdf } from "@platform/system";
 
 /**
  * Asks where to save the PDF, then generates and writes it. The PDF library is heavy, so it is only
@@ -15,16 +13,11 @@ export async function exportPdf(
   createDocument: () => Promise<ReactElement<DocumentProps>>,
 ) {
   const fileName = `${name.replace(/[\\/:*?"<>|]/g, "_")}.pdf`;
-  const filePath = await save({
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
-    defaultPath: await getDownloadPath(fileName),
+  await savePdf(fileName, async () => {
+    const [{ pdf }, document] = await Promise.all([
+      import("@react-pdf/renderer"),
+      createDocument(),
+    ]);
+    return await pdf(document).toBlob();
   });
-  if (!filePath) return;
-
-  const [{ pdf }, document] = await Promise.all([
-    import("@react-pdf/renderer"),
-    createDocument(),
-  ]);
-  const blob = await pdf(document).toBlob();
-  await writeFile(filePath, new Uint8Array(await blob.arrayBuffer()));
 }

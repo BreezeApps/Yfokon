@@ -175,5 +175,15 @@
   "Sync_Error_too_large": "Il y a trop de données à envoyer en une fois. Vérifiez la taille maximale des requêtes du proxy (10 Mo).",
   "Sync_Error_expired": "La demande a expiré. Recommencez.",
   "Sync_Error_server": "Le serveur a rencontré une erreur. Consultez son journal.",
-  "Sync_Error_backup": "La copie des données a échoué, rien n'a été modifié."
+  "Sync_Error_backup": "La copie des données a échoué, rien n'a été modifié.",
+  "No_Tab": "Aucun onglet pour le moment.",
+  "First_Tab": "Mes tâches",
+  "Create_First_Tab": "Créer un premier onglet",
+  "Web_Account": "Compte",
+  "Web_Login": "Connectez-vous pour retrouver vos tâches.",
+  "Web_Loading": "Chargement…",
+  "Web_Retry": "Réessayer",
+  "Web_Unreachable": "Le serveur ne répond pas.",
+  "Web_Offline": "Le serveur ne répond pas. Vos modifications ne peuvent pas être enregistrées pour le moment.",
+  "Web_Not_Saved": "Le serveur ne répond pas. Cette modification n'a pas été enregistrée."
 }

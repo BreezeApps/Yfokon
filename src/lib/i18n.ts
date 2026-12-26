@@ -6,7 +6,7 @@ import enTranslation from "./locales/en-US.json";
 import frTranslation from "./locales/fr-FR.json";
 import deTranslation from "./locales/de.json";
 import esTranslation from "./locales/es.json";
-import { setConfig } from "./db/dbManager";
+import { setConfig } from "@platform/system";
 
 /* This block of code is initializing the i18n (internationalization) library for localization. Here's a breakdown of what it's doing: */
 i18n

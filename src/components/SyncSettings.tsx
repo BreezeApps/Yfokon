@@ -92,7 +92,12 @@ function ConnectForm({
   );
 }
 
-function Devices({ service }: { service: SyncService }) {
+/** The devices linked to the account. */
+export function Devices({
+  service,
+}: {
+  service: { devices(): Promise<Device[]>; revokeDevice(id: string): Promise<void> };
+}) {
   const { t } = useTranslation();
   const [devices, setDevices] = useState<Device[]>([]);
   const [failure, setFailure] = useState<string | null>(null);

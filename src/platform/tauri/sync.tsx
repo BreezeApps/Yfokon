@@ -1,7 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { SyncBanner, SyncSettings } from "@/components/SyncSettings";
+import { type DataStore } from "@/lib/db/dataStore";
 import { type DatabaseService } from "@/lib/db/dbClass";
 import { whenNotDragging } from "@/lib/dragging";
-import { createSyncService } from "@/lib/sync/createSyncService";
+import { createSyncService } from "./createSyncService";
 import { type SyncService, type SyncStatus } from "@/lib/sync/syncService";
 
 const OFF: SyncStatus = { state: "off", failure: null };
@@ -16,7 +18,11 @@ export async function flushSync() {
 }
 
 /** Syncs the open database for as long as the component is displayed. */
-export function useSync(dbService: DatabaseService, reload: () => void) {
+export function useSync(
+  data: DataStore,
+  reload: () => void,
+): { settings: ReactNode; banner: (openSettings: () => void) => ReactNode } {
+  const dbService = data as DatabaseService;
   const [service, setService] = useState<SyncService | null>(null);
 
   useEffect(() => {
@@ -40,5 +46,8 @@ export function useSync(dbService: DatabaseService, reload: () => void) {
     service?.subscribe ?? noSubscription,
     service?.getStatus ?? noStatus,
   );
-  return { service, status };
+  return {
+    settings: <SyncSettings service={service} status={status} />,
+    banner: (openSettings) => <SyncBanner status={status} openSettings={openSettings} />,
+  };
 }

@@ -8,7 +8,7 @@ import {
 } from "@tauri-apps/plugin-notification";
 import { t } from "i18next";
 import { type DatabaseService } from "./db/dbClass";
-import { getConfig, setConfig } from "./db/dbManager";
+import { getConfig, setConfig } from "@/platform/tauri/config";
 import { getDate } from "./i18n";
 import { isMobile } from "./platform";
 import { type Task } from "./types/Task";

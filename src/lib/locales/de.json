@@ -175,5 +175,15 @@
   "Sync_Error_too_large": "Es sind zu viele Daten auf einmal. Prüfe die maximale Anfragegröße des Proxys (10 MB).",
   "Sync_Error_expired": "Die Anfrage ist abgelaufen. Versuche es erneut.",
   "Sync_Error_server": "Auf dem Server ist ein Fehler aufgetreten. Prüfe sein Protokoll.",
-  "Sync_Error_backup": "Die Kopie der Daten ist fehlgeschlagen, nichts wurde geändert."
+  "Sync_Error_backup": "Die Kopie der Daten ist fehlgeschlagen, nichts wurde geändert.",
+  "No_Tab": "Noch kein Tab.",
+  "First_Tab": "Meine Aufgaben",
+  "Create_First_Tab": "Ersten Tab erstellen",
+  "Web_Account": "Konto",
+  "Web_Login": "Melde dich an, um deine Aufgaben zu finden.",
+  "Web_Loading": "Wird geladen…",
+  "Web_Retry": "Erneut versuchen",
+  "Web_Unreachable": "Der Server antwortet nicht.",
+  "Web_Offline": "Der Server antwortet nicht. Änderungen können derzeit nicht gespeichert werden.",
+  "Web_Not_Saved": "Der Server antwortet nicht. Diese Änderung wurde nicht gespeichert."
 }

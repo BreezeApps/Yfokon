@@ -175,5 +175,15 @@
   "Sync_Error_too_large": "There is too much data to send at once. Check the maximum request size of the proxy (10 MB).",
   "Sync_Error_expired": "The request has expired. Try again.",
   "Sync_Error_server": "The server had an error. Check its log.",
-  "Sync_Error_backup": "The copy of the data failed, nothing was changed."
+  "Sync_Error_backup": "The copy of the data failed, nothing was changed.",
+  "No_Tab": "No tab yet.",
+  "First_Tab": "My tasks",
+  "Create_First_Tab": "Create a first tab",
+  "Web_Account": "Account",
+  "Web_Login": "Log in to find your tasks.",
+  "Web_Loading": "Loading…",
+  "Web_Retry": "Try again",
+  "Web_Unreachable": "The server does not answer.",
+  "Web_Offline": "The server does not answer. Your changes cannot be saved for now.",
+  "Web_Not_Saved": "The server does not answer. This change was not saved."
 }

@@ -1,21 +1,18 @@
 import { useEffect, useRef } from "react";
-import { onBackButtonPress } from "@tauri-apps/api/app";
-import { type PluginListener } from "@tauri-apps/api/core";
-import { isMobile } from "@/lib/platform";
+import { listenBackButton } from "@platform/system";
 
 type Handler = { current: () => void };
 
 // What is open, the last one on top. Android keeps its default behavior when nothing is.
 const handlers: Handler[] = [];
-let listener: Promise<PluginListener> | null = null;
+let stopListening: (() => void) | null = null;
 
 function updateListener() {
-  if (handlers.length > 0 && listener === null) {
-    listener = onBackButtonPress(() => handlers[handlers.length - 1]?.current());
-    listener.catch((e) => console.error("Failed to listen to back button:", e));
-  } else if (handlers.length === 0 && listener !== null) {
-    listener.then((l) => l.unregister()).catch(() => {});
-    listener = null;
+  if (handlers.length > 0 && stopListening === null) {
+    stopListening = listenBackButton(() => handlers[handlers.length - 1]?.current());
+  } else if (handlers.length === 0 && stopListening !== null) {
+    stopListening();
+    stopListening = null;
   }
 }
 
@@ -28,7 +25,7 @@ export function useBackButton(active: boolean, onBack: () => void) {
   });
 
   useEffect(() => {
-    if (!isMobile || !active) return;
+    if (!active) return;
     handlers.push(handler);
     updateListener();
     return () => {

@@ -91,3 +91,13 @@ fn restoring_something_else_is_refused() {
     assert!(maintenance::restore(dir.path(), &dir.path().join("absent.db")).is_err());
     assert!(!dir.path().join("absent.db").exists());
 }
+
+#[tokio::test]
+async fn unknown_addresses_are_not_found() {
+    let server = TestServer::start().await;
+    let api = server.get("/api/inconnu", "").await;
+    assert_eq!(api.status(), StatusCode::NOT_FOUND);
+    assert_eq!(api.json::<Value>().await.unwrap()["error"], "not_found");
+    assert_eq!(server.get("/inconnu", "").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(server.get("/..%2f..%2fCargo.toml", "").await.status(), StatusCode::NOT_FOUND);
+}

@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { changeLanguage, getCurrentLanguage, getLanguages } from "../lib/i18n";
-import { useEffect, useState } from "react";
-import { DatabaseService } from "../lib/db/dbClass";
-import { message } from "@tauri-apps/plugin-dialog";
+import { useEffect, useState, type ReactNode } from "react";
+import { type DataStore } from "../lib/db/dataStore";
+import { dataFile, notifications as notificationsFeature } from "@platform/features";
+import { getConfig, message, setConfig } from "@platform/system";
 import { Button } from "./ui/button";
 import { Label } from "./ui/label";
 import { Input } from "./ui/input";
@@ -13,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import { chooseDbFolder, getConfig, getDbPath, setConfig, setDbFolder } from "@/lib/db/dbManager";
 import {
   applyFontSize,
   DEFAULT_FONT_SIZE,
@@ -21,26 +21,19 @@ import {
   toFontSize,
   type FontSize,
 } from "@/lib/fontSize";
-import { areNotificationsEnabled } from "@/lib/dueNotifications";
-import {
-  isPermissionGranted,
-  requestPermission,
-} from "@tauri-apps/plugin-notification";
 import { Checkbox } from "./ui/checkbox";
 import { applyTheme, toTheme, type Theme } from "@/lib/theme";
 import { useBackButton } from "@/Hooks/useBackButton";
 import { isMobile } from "@/lib/platform";
 import { AboutPage } from "./AboutPage";
-import { SyncSettings } from "./SyncSettings";
-import { type SyncService, type SyncStatus } from "@/lib/sync/syncService";
 
 type props = {
-  dbService: DatabaseService;
+  dbService: DataStore;
   show: boolean;
   setShow: (show: boolean) => void;
   reloadDb: () => Promise<void>;
   onSaved: () => void;
-  sync: { service: SyncService | null; status: SyncStatus };
+  syncSettings: ReactNode;
 };
 
 /**
@@ -48,7 +41,7 @@ type props = {
  * selection, language selection, font size selection, and advanced settings like database path, backup creation, and backup
  * import.
  */
-export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }: props) {
+export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSettings }: props) {
   const [dbPath, setDbPath] = useState<string | null>("");
   const [language, setLanguage] = useState<string>("");
   const [theme, setTheme] = useState<Theme>("system");
@@ -59,10 +52,10 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }
   const languages = getLanguages();
 
   async function loadParams() {
-    setDbPath(await getDbPath());
+    setDbPath((await dataFile?.getPath()) ?? null);
     setTheme(toTheme(await getConfig("theme")));
     setFontSize(toFontSize(await getConfig("fontSize")));
-    setNotifications(await areNotificationsEnabled());
+    setNotifications((await notificationsFeature?.areEnabled()) ?? false);
     setLanguage(getCurrentLanguage());
   }
 
@@ -71,19 +64,19 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }
     applyFontSize(fontSize);
     await setConfig("theme", theme);
     await setConfig("fontSize", fontSize);
-    await setConfig("notifications", notifications);
     await changeLanguage(language);
-    if (notifications && !(await isPermissionGranted())) {
-      await requestPermission();
+    if (notificationsFeature) {
+      await setConfig("notifications", notifications);
+      if (notifications) await notificationsFeature.askPermission();
     }
     onSaved();
     setShow(false);
-    if (dbPath && dbPath !== (await getDbPath())) {
+    if (dataFile && dbPath && dbPath !== (await dataFile.getPath())) {
       try {
-        await setDbFolder({ reloadDb, dbService, newPath: dbPath });
+        await dataFile.move(dbService, dbPath, reloadDb);
       } catch (error) {
         await message(String(error), { kind: "error" });
-        setDbPath(await getDbPath());
+        setDbPath(await dataFile.getPath());
       }
     }
   }
@@ -187,7 +180,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }
               </SelectContent>
             </Select>
           </div>
-          <div className="flex items-center gap-3 pointer-coarse:min-h-11">
+          <div className="flex items-center gap-3 pointer-coarse:min-h-11" hidden={!notificationsFeature}>
             <Checkbox
               id="notifications"
               className="pointer-coarse:size-6"
@@ -197,12 +190,13 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }
             <Label htmlFor="notifications">{t("Due_Notifications")}</Label>
           </div>
         </div>
-        {show && <SyncSettings service={sync.service} status={sync.status} />}
+        {show && syncSettings}
         {/* <div className="space-y-4">
           <h2 className="text-lg font-semibold text-gray-700 dark:text-white">
             {t("Feature_Toggles")}
           </h2>
         </div> */}
+        {dataFile && (
         <div className="space-y-4">
           <div>
             {/* Mobile apps can only keep the database in their own folder */}
@@ -217,7 +211,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }
               </button>*/}
               <Button
                 onClick={async () =>
-                  setDbPath(await chooseDbFolder() || dbPath)
+                  setDbPath((await dataFile?.choose()) || dbPath)
                 }
               >
                 {t("data_file")}
@@ -229,7 +223,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }
                 type="button"
                 id="backup-button"
                 onClick={async () => {
-                  const isValid = await dbService.createBackup();
+                  const isValid = await dataFile!.backup(dbService);
                   if (isValid === null) return;
                   if (isValid) {
                     message(t("Backup_Success_Title"), {
@@ -259,6 +253,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }
             </div>
           </div>
         </div>
+        )}
         <div style={{ width: "100%", display: "flex", justifyContent: "flex-end" }}>
           <Button onClick={() => setShowAbout(true)} style={{ cursor: "pointer" }} className="mr-2">
             {t("About")}

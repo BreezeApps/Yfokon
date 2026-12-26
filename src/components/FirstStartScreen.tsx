@@ -1,4 +1,5 @@
-import { chooseDbFolder, getDbPath, setConfig } from "@/lib/db/dbManager";
+import { chooseDbFolder, getDbPath } from "@/lib/db/dbManager";
+import { setConfig } from "@/platform/tauri/config";
 import { t } from "i18next";
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";

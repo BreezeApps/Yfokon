@@ -1,9 +1,8 @@
 import { Button } from "./ui/button";
 import { t } from "i18next";
-import { getVersion } from "@tauri-apps/api/app"
+import { getVersion, openUrl } from "@platform/system";
 import { useEffect, useState, useMemo } from "react";
 import i18n, { getDate } from "../lib/i18n";
-import { openUrl } from "@tauri-apps/plugin-opener"
 import { useBackButton } from "@/Hooks/useBackButton";
 import { Calendar, Code, User, Mail, Globe, Cross } from "@getpapillon/papicons";
 

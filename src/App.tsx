@@ -3,32 +3,22 @@ import { ConfigPage } from "./components/ConfigPage";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ListContainer } from "./components/ListContainer";
 import { ModalForm } from "./components/Modal/ModalForm";
-import { DatabaseService } from "./lib/db/dbClass";
+import { type DataStore } from "./lib/db/dataStore";
 import ErrorBoundary from "./components/ErrorBondary";
 import { Tabs } from "./components/Tab";
 import { TaskTooltip, type TaskTooltipHandle } from "./components/TaskTooltip";
-import {
-  isPermissionGranted,
-  requestPermission,
-} from "@tauri-apps/plugin-notification";
+import { notifications } from "@platform/features";
+import { useSync } from "@platform/sync";
+import { confirm, message } from "@platform/system";
 import { contextMenu, ItemParams } from "react-contexify";
-
-import { confirm, message } from "@tauri-apps/plugin-dialog";
 
 import "react-contexify/dist/ReactContexify.css";
 import { t } from "i18next";
 import ContextMenu from "./components/contextMenu";
 import { OnBoarding } from "./components/OnBoarding";
-import {
-  areNotificationsEnabled,
-  canScheduleNotifications,
-  scheduleDueNotifications,
-  watchDueTasks,
-} from "./lib/dueNotifications";
 import { exportPdf } from "./lib/exportPdf";
 import { type Board } from "./lib/types/Board";
-import { useSync } from "./Hooks/useSync";
-import { SyncBanner } from "./components/SyncSettings";
+import { Button } from "./components/ui/button";
 
 function displayBoardMenu(event: React.MouseEvent, boardId: number) {
   contextMenu.show({ id: "board-menu", props: { boardId }, event });
@@ -60,7 +50,7 @@ function App({
   currentBoard,
   setCurrentBoard,
 }: {
-  dbService: DatabaseService;
+  dbService: DataStore;
   reloadDb: () => Promise<void>;
   currentBoard: number;
   setCurrentBoard: (id: number) => void;
@@ -85,6 +75,7 @@ function App({
     | undefined
   >(undefined);
   const [allBoards, setAllBoards] = useState<Board[]>([]);
+  const [isEmpty, setIsEmpty] = useState<boolean>(false);
   const tooltip = useRef<TaskTooltipHandle>(null);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
@@ -296,8 +287,7 @@ function App({
 
   useEffect(() => {
     async function handleNotificationPermission() {
-      if (!(await areNotificationsEnabled())) return;
-      if (!(await isPermissionGranted())) await requestPermission();
+      if (await notifications?.areEnabled()) await notifications?.askPermission();
     }
     async function startOnBoarding() {
       setRunBoarding((await dbService.getOptionByKey("firstStart")) === "true");
@@ -312,6 +302,7 @@ function App({
       const boards = await dbService.getAllBoards();
       if (cancelled) return;
       setAllBoards(boards);
+      setIsEmpty(boards.length === 0);
       // The current board may have been deleted, or belong to another database
       if (boards.length > 0 && !boards.some(({ id }) => id === currentBoard)) {
         setCurrentBoard(boards[0].id);
@@ -325,12 +316,10 @@ function App({
 
   // Every change to the tasks or the settings goes through reload()
   useEffect(() => {
-    if (canScheduleNotifications) scheduleDueNotifications(dbService);
+    notifications?.update(dbService);
   }, [dbService, reloadKey]);
 
-  useEffect(() => {
-    if (!canScheduleNotifications) return watchDueTasks(dbService);
-  }, [dbService]);
+  useEffect(() => notifications?.watch(dbService), [dbService]);
 
   return (
     <div className="flex flex-col w-full h-full bg-gray-100 dark:bg-gray-900 top-0 absolute">
@@ -346,7 +335,7 @@ function App({
           show={showConfig}
           setShow={setShowConfig}
           onSaved={reload}
-          sync={sync}
+          syncSettings={sync.settings}
         />
         {/* <CalendarPage
           show={showCalendar}
@@ -369,7 +358,7 @@ function App({
           setShowConfig={setShowConfig}
         />
       </div>
-      <SyncBanner status={sync.status} openSettings={() => setShowConfig(true)} />
+      {sync.banner(() => setShowConfig(true))}
       <ModalForm
         type={infoType === null ? "task" : infoType}
         onCreate={handleModify}
@@ -378,6 +367,16 @@ function App({
         setOpen={setShowModal}
       />
       <div className="flex-1 min-h-0 overflow-auto dark:bg-gray-900 text-gray-900 dark:text-white">
+        {isEmpty && (
+          <div className="flex flex-col items-center gap-4 p-12 text-center">
+            <p className="text-lg">{t("No_Tab")}</p>
+            <Button
+              onClick={() => handleCreateBoard("board", t("First_Tab"))}
+            >
+              {t("Create_First_Tab")}
+            </Button>
+          </div>
+        )}
         <ListContainer
           dbService={dbService}
           board={allBoards.find((board) => board.id === currentBoard)}

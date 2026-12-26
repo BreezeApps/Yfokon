@@ -2,8 +2,8 @@ import { appConfigDir, join } from "@tauri-apps/api/path";
 import { fetch } from "@tauri-apps/plugin-http";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { load } from "@tauri-apps/plugin-store";
-import { type DatabaseService } from "../db/dbClass";
-import { SyncService, type SavedLogin } from "./syncService";
+import { type DatabaseService } from "@/lib/db/dbClass";
+import { SyncService, type SavedLogin } from "@/lib/sync/syncService";
 
 const KEY = "syncLogin";
 

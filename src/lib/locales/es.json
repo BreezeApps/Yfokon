@@ -175,5 +175,15 @@
   "Sync_Error_too_large": "Hay demasiados datos para enviar a la vez. Comprueba el tamaño máximo de las peticiones del proxy (10 MB).",
   "Sync_Error_expired": "La solicitud ha caducado. Inténtalo de nuevo.",
   "Sync_Error_server": "El servidor ha tenido un error. Consulta su registro.",
-  "Sync_Error_backup": "La copia de los datos ha fallado, no se ha modificado nada."
+  "Sync_Error_backup": "La copia de los datos ha fallado, no se ha modificado nada.",
+  "No_Tab": "Todavía no hay pestañas.",
+  "First_Tab": "Mis tareas",
+  "Create_First_Tab": "Crear una primera pestaña",
+  "Web_Account": "Cuenta",
+  "Web_Login": "Inicia sesión para encontrar tus tareas.",
+  "Web_Loading": "Cargando…",
+  "Web_Retry": "Reintentar",
+  "Web_Unreachable": "El servidor no responde.",
+  "Web_Offline": "El servidor no responde. Tus cambios no se pueden guardar por ahora.",
+  "Web_Not_Saved": "El servidor no responde. Este cambio no se ha guardado."
 }

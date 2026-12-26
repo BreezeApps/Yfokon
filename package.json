@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/setBuildDate.js && tsc && vite build",
+    "build:web": "node scripts/setBuildDate.js && tsc && vite build --mode web",
     "generateDate": "node scripts/setBuildDate.js",
     "preview": "vite preview",
     "test": "vitest run",
