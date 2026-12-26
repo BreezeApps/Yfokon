@@ -1,0 +1,21 @@
+# Copy this file on your server, fill it in, then run: docker compose up -d
+services:
+  yfokon:
+    image: ghcr.io/breezeapps/yfokon-server:latest
+    restart: unless-stopped
+    ports:
+      # Only reachable through the HTTPS proxy of this machine
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - yfokon-data:/data
+    environment:
+      PUBLIC_URL: https://taches.exemple.fr
+      OIDC_ISSUER: https://sso.exemple.fr
+      OIDC_CLIENT_ID: yfokon
+      OIDC_CLIENT_SECRET: changez-moi
+      ALLOWED_EMAILS: moi@exemple.fr
+      # Only if your SSO does not send "email_verified", and you trust its emails:
+      # OIDC_TRUST_EMAIL: "true"
+
+volumes:
+  yfokon-data:

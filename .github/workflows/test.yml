@@ -1,0 +1,31 @@
+name: "test"
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './server -> target'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build:web
+      - run: cargo test --locked --manifest-path server/Cargo.toml
+      - run: pnpm test:e2e
