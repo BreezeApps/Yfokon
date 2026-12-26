@@ -13,6 +13,7 @@ import { getDownloadPath } from "../downloadPath";
 import { Migrations } from "./migrations";
 import { type DataStore } from "./dataStore";
 import { type SqlDb } from "./sql";
+import { LocalSync } from "../sync/localSync";
 
 const NEW_UID = "lower(hex(randomblob(16)))";
 
@@ -33,6 +34,7 @@ function toIsoDate(date: Date | string | null | undefined): string | null {
 creating, updating, and retrieving data related to boards, collections, and tasks. */
 export class DatabaseService implements DataStore {
   private db: SqlDb | undefined;
+  private listeners = new Set<() => void>();
 
   constructor() {
     // Initialization must be called manually after construction
@@ -64,6 +66,26 @@ export class DatabaseService implements DataStore {
   /** Whether the database is linked to an account on a server. */
   private async isLinked(): Promise<boolean> {
     return (await this.db!.select<unknown[]>("SELECT id FROM sync_state;")).length > 0;
+  }
+
+  /** The sync side of the same database. */
+  get sync(): LocalSync {
+    return new LocalSync(this.db!);
+  }
+
+  /** Calls `listener` after each change made through this service. Returns how to stop. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** Runs a query that changes boards, collections or tasks. */
+  private async write(query: string, values: unknown[]) {
+    const result = await this.db!.execute(query, values);
+    for (const listener of this.listeners) listener();
+    return result;
   }
 
   async close() {
@@ -178,17 +200,17 @@ export class DatabaseService implements DataStore {
   /* ==================== BOARDS ==================== */
   /** When linked, remembers the deletion for the server, which deletes the contents itself. */
   private async remove(table: string, kind: string, id: number): Promise<void> {
-    await this.db?.execute(
+    await this.write(
       `INSERT OR IGNORE INTO sync_deletions (uid, kind)
        SELECT uid, ?1 FROM ${table} WHERE id = ?2 AND EXISTS (SELECT 1 FROM sync_state);`,
       [kind, id]
     );
-    await this.db?.execute(`DELETE FROM ${table} WHERE id = ?;`, [id]);
+    await this.write(`DELETE FROM ${table} WHERE id = ?;`, [id]);
   }
 
   /** Runs an INSERT and returns the id of the new row. */
   private async insert(query: string, values: unknown[]): Promise<number> {
-    const id = (await this.db!.execute(query, values)).lastInsertId;
+    const id = (await this.write(query, values)).lastInsertId;
     if (id === undefined) throw new Error("INSERT returned no id");
     return id;
   }
@@ -202,7 +224,7 @@ export class DatabaseService implements DataStore {
   }
 
   async updateBoard(board: Board): Promise<void> {
-    await this.db?.execute(
+    await this.write(
       `UPDATE boards SET name = ?1, color = ?2, content_at = MAX(?3, content_at + 1), dirty = dirty + 1
        WHERE id = ?4 AND (name IS NOT ?1 OR color IS NOT ?2);`,
       [board.name, board.color, Date.now(), board.id]
@@ -232,7 +254,7 @@ export class DatabaseService implements DataStore {
   }
 
   async updateCollection(collection: Collection): Promise<void> {
-    await this.db?.execute(
+    await this.write(
       `UPDATE collections SET names = ?1, color = ?2, content_at = MAX(?3, content_at + 1), dirty = dirty + 1
        WHERE id = ?4 AND (names IS NOT ?1 OR color IS NOT ?2);`,
       [collection.names, collection.color ?? null, Date.now(), collection.id]
@@ -258,7 +280,7 @@ export class DatabaseService implements DataStore {
 
   /* ==================== TASKS ==================== */
   async createTask(task: Task, changedAt = Date.now()): Promise<void> {
-    await this.db?.execute(
+    await this.write(
       `INSERT INTO tasks (uid, created_at, content_at, status_at, position_at, dirty,
          collection_id, task_order, names, descriptions, due_date, status)
        VALUES (${NEW_UID}, ${newCreatedAt("tasks")}, ?2, ?2, ?2, 1, ?3, ?4, ?5, ?6, ?7, 'pending');`,
@@ -269,7 +291,7 @@ export class DatabaseService implements DataStore {
   /** Only the date of what really changed moves: the others may be newer on another device. */
   async updateTask(task: Task): Promise<void> {
     const contentChanged = "(names IS NOT ?1 OR descriptions IS NOT ?2 OR due_date IS NOT ?3)";
-    await this.db?.execute(
+    await this.write(
       `UPDATE tasks SET names = ?1, descriptions = ?2, due_date = ?3, status = ?4,
          content_at = CASE WHEN ${contentChanged} THEN MAX(?5, content_at + 1) ELSE content_at END,
          status_at = CASE WHEN status IS NOT ?4 THEN MAX(?5, status_at + 1) ELSE status_at END,
@@ -280,7 +302,7 @@ export class DatabaseService implements DataStore {
   }
 
   async setTaskStatus(id: number, status: Task["status"]): Promise<void> {
-    await this.db?.execute(
+    await this.write(
       `UPDATE tasks SET status = ?1, status_at = MAX(?2, status_at + 1), dirty = dirty + 1
        WHERE id = ?3 AND status IS NOT ?1;`,
       [status, Date.now(), id]
@@ -291,7 +313,7 @@ export class DatabaseService implements DataStore {
   async updateTasksOrder(collectionId: number, tasks: { id: number; task_order: number }[]): Promise<void> {
     if (tasks.length === 0) return;
     const moves = tasks.map(({ id, task_order }) => ({ id, task_order }));
-    await this.db?.execute(
+    await this.write(
       `WITH moves AS (
          SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.task_order') AS task_order
          FROM json_each(?1)
