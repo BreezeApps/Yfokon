@@ -1,4 +1,5 @@
 import { type SqlDb } from "../db/sql";
+import { type Account } from "./api";
 import type {
   Changes,
   Deletion,
@@ -20,6 +21,9 @@ type Versions = Record<"boards" | "collections" | "tasks", Version[]>;
 
 /** Changes ready to be sent, with the version of each row to notice later changes. */
 export type Collected = { changes: Changes; versions: Versions };
+
+/** What becomes of the data already on the device when it is linked to an account. */
+export type LinkChoice = "send" | "merge" | "keep_account" | "keep_device";
 
 const TABLES = ["boards", "collections", "tasks"] as const;
 
@@ -197,5 +201,70 @@ export class LocalSync {
     for (const table of TABLES) {
       await this.db.execute(`UPDATE ${table} SET dirty = dirty + 1;`);
     }
+  }
+
+  /** Only the examples of the first start, never touched. */
+  private async isUnused(): Promise<boolean> {
+    const [{ latest }] = await this.db.select<{ latest: number }[]>(
+      `SELECT MAX(
+         (SELECT COALESCE(MAX(content_at), 0) FROM boards),
+         (SELECT COALESCE(MAX(content_at), 0) FROM collections),
+         (SELECT COALESCE(MAX(MAX(content_at, status_at, position_at)), 0) FROM tasks)
+       ) AS latest;`,
+    );
+    return latest === 0;
+  }
+
+  /** What to do to link this database: "ask" when only the user can decide. */
+  async planLink(
+    serverUrl: string,
+    account: Account,
+  ): Promise<LinkChoice | "resume" | "ask"> {
+    const state = await this.getState();
+    if (state?.server_url === serverUrl && state.account_id === account.account_id) {
+      return "resume";
+    }
+    if (account.empty) return "send";
+    return (await this.isUnused()) ? "keep_account" : "ask";
+  }
+
+  /** @param remoteBoards - uids of the boards of the account, only used by "keep_device". */
+  async link(
+    serverUrl: string,
+    account: Account,
+    choice: LinkChoice,
+    remoteBoards: string[],
+  ) {
+    await this.unlink();
+    if (choice === "keep_account") {
+      // Lists and tasks go with their board
+      await this.db.execute("DELETE FROM boards;");
+    }
+    if (choice === "keep_device" || (choice === "send" && account.rev > 0)) {
+      // The old uids may be deleted on the server, where a deletion is final
+      for (const table of TABLES) {
+        await this.db.execute(
+          `UPDATE ${table} SET uid = lower(hex(randomblob(16)));`,
+        );
+      }
+    }
+    await this.markAllChanged();
+    if (choice === "keep_device" && remoteBoards.length > 0) {
+      await this.db.execute(
+        "INSERT INTO sync_deletions (uid, kind) SELECT value, 'board' FROM json_each(?1);",
+        [JSON.stringify(remoteBoards)],
+      );
+    }
+    // Last: before this, the database is simply not linked
+    await this.db.execute(
+      "INSERT INTO sync_state (id, server_url, account_id) VALUES (1, ?1, ?2);",
+      [serverUrl, account.account_id],
+    );
+  }
+
+  /** Forgets the account. The data stays. */
+  async unlink() {
+    await this.db.execute("DELETE FROM sync_state;");
+    await this.db.execute("DELETE FROM sync_deletions;");
   }
 }

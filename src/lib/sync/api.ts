@@ -6,6 +6,7 @@ export type FailureReason =
   | "forbidden"
   | "outdated"
   | "too_large"
+  | "expired"
   | "server";
 
 /** A request that failed, with a reason that the interface can explain. */
@@ -22,10 +23,14 @@ export class ApiFailure extends Error {
 const REASONS: Record<number, FailureReason> = {
   401: "unauthorized",
   403: "forbidden",
+  404: "expired",
   426: "outdated",
 };
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+/** Given once to an app that the user has just linked. */
+export type Token = { token: string; email: string; account_id: string };
 
 export type Account = {
   account_id: string;
