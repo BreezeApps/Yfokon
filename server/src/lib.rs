@@ -60,9 +60,9 @@ impl AppState {
         self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether this address may use the server, from the configuration or the administration page.
+    /// Administrators, and the people they allowed.
     pub fn is_allowed(&self, email: &str) -> rusqlite::Result<bool> {
-        if self.config.is_allowed(email) {
+        if self.config.is_admin(email) {
             return Ok(true);
         }
         self.db().query_row(

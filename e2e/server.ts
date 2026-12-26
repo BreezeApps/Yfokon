@@ -34,7 +34,7 @@ export class RealServer {
         OIDC_ISSUER: "http://127.0.0.1:1",
         OIDC_CLIENT_ID: "x",
         OIDC_CLIENT_SECRET: "x",
-        ALLOWED_EMAILS: "moi@exemple.fr",
+        ADMIN_EMAILS: "moi@exemple.fr",
       },
       stdio: ["ignore", "ignore", "inherit"],
     });

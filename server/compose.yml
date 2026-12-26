@@ -13,9 +13,8 @@ services:
       OIDC_ISSUER: https://sso.exemple.fr
       OIDC_CLIENT_ID: yfokon
       OIDC_CLIENT_SECRET: changez-moi
-      ALLOWED_EMAILS: moi@exemple.fr
-      # Opens the administration page, https://taches.exemple.fr/admin, to these addresses:
-      # ADMIN_EMAILS: moi@exemple.fr
+      # You. Allow other people from https://taches.exemple.fr/admin
+      ADMIN_EMAILS: moi@exemple.fr
       TZ: Europe/Paris
       # Only if your SSO does not send "email_verified", and you trust its emails:
       # OIDC_TRUST_EMAIL: "true"

@@ -6,11 +6,10 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use yfokon_server::{db, maintenance, now_ms};
 
-const ADMIN: &str = "chef@exemple.fr";
 const FRIEND: &str = "ami@exemple.fr";
 
 async fn start() -> (TestServer, String) {
-    let server = TestServer::start_with(&[("ADMIN_EMAILS", " Chef@Exemple.fr ")]).await;
+    let server = TestServer::start().await;
     let cookie = server.login(ADMIN).await;
     (server, cookie)
 }
@@ -52,14 +51,6 @@ fn content(tasks: &[(&str, &str, i64, i64)]) -> Value {
 }
 
 #[tokio::test]
-async fn the_page_does_not_exist_without_an_administrator() {
-    let server = TestServer::start().await;
-    let cookie = server.login(EMAIL).await;
-    assert_eq!(server.get("/admin", &cookie).await.status(), StatusCode::NOT_FOUND);
-    assert_eq!(server.get("/admin", "").await.status(), StatusCode::NOT_FOUND);
-}
-
-#[tokio::test]
 async fn an_administrator_comes_back_to_the_page_after_the_login() {
     let (server, _) = start().await;
     let page = server.get("/admin", "").await;
@@ -90,7 +81,7 @@ async fn others_are_refused_everywhere() {
             .form(&form).send().await.unwrap();
         assert_eq!(foreign.status(), StatusCode::FORBIDDEN, "{path}");
     }
-    assert_eq!((count(&server, "accounts"), count(&server, "allowed_emails")), (2, 0));
+    assert_eq!((count(&server, "accounts"), count(&server, "allowed_emails")), (2, 2));
 }
 
 #[tokio::test]
@@ -112,14 +103,21 @@ async fn access_is_given_and_removed_at_once() {
 }
 
 #[tokio::test]
-async fn addresses_of_the_configuration_cannot_be_removed() {
+async fn an_administrator_cannot_be_removed() {
     let (server, admin) = start().await;
-    for email in [EMAIL, ADMIN] {
-        send(&server, &admin, "/admin/allow", &[("email", email)]).await;
-        send(&server, &admin, "/admin/disallow", &[("email", email)]).await;
-        server.login(email).await;
-    }
-    assert!(!html(&server, &admin, "/admin").await.contains("/admin/disallow"));
+    send(&server, &admin, "/admin/allow", &[("email", ADMIN)]).await;
+    assert_eq!(count(&server, "allowed_emails"), 2);
+    send(&server, &admin, "/admin/disallow", &[("email", ADMIN)]).await;
+    server.login(ADMIN).await;
+}
+
+/// ALLOWED_EMAILS existed before the administration page.
+#[tokio::test]
+async fn only_administrators_are_allowed_by_the_configuration() {
+    let server = TestServer::start_with(&[("ALLOWED_EMAILS", FRIEND)]).await;
+    server.login(ADMIN).await;
+    let refused = server.login_answer("/auth/login", User::new(FRIEND)).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]
@@ -129,7 +127,7 @@ async fn unreadable_addresses_are_refused() {
         let answer = send(&server, &admin, "/admin/allow", &[("email", email)]).await;
         assert_eq!(answer.status(), StatusCode::BAD_REQUEST, "{email}");
     }
-    assert_eq!(count(&server, "allowed_emails"), 0);
+    assert_eq!(count(&server, "allowed_emails"), 2);
 }
 
 #[tokio::test]

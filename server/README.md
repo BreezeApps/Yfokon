@@ -29,8 +29,7 @@ Copiez [`compose.yml`](compose.yml), remplissez les variables, puis lancez `dock
 | `PUBLIC_URL` | Adresse publique, en HTTPS, sans chemin |
 | `OIDC_ISSUER` | Adresse du SSO, exactement comme il l'annonce dans `/.well-known/openid-configuration` (attention au `/` final) |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Donnés par le SSO |
-| `ALLOWED_EMAILS` | Adresses autorisées, séparées par des virgules |
-| `ADMIN_EMAILS` | Adresses qui ont accès à [l'administration](#administrer), séparées par des virgules. Elles sont autorisées d'office. Sans cette variable, la page n'existe pas |
+| `ADMIN_EMAILS` | Votre adresse, ou plusieurs séparées par des virgules. Elles peuvent se connecter et ouvrir [l'administration](#administrer), d'où elles autorisent les autres personnes |
 | `TZ` | Fuseau horaire des statistiques, par exemple `Europe/Paris` |
 | `OIDC_TRUST_EMAIL` | `true` si le SSO n'envoie pas `email_verified` et que vous faites confiance à ses adresses |
 | `LISTEN`, `DATA_DIR` | Déjà réglées dans l'image Docker (`0.0.0.0:8080`, `/data`) |
@@ -71,14 +70,14 @@ N'ajoutez pas une page de connexion du proxy devant Yfokon : les applis ne pourr
 
 ## Administrer
 
-Ajoutez votre adresse à `ADMIN_EMAILS`, redémarrez, puis ouvrez `https://taches.exemple.fr/admin`. Vous pouvez y :
+Connectez-vous avec une adresse de `ADMIN_EMAILS` et ouvrez `https://taches.exemple.fr/admin`. Vous pouvez y :
 
 - autoriser une personne ou retirer son accès, sans redémarrer ;
 - voir ses appareils, les déconnecter, ou supprimer son compte ;
 - voir la taille de la base, la compacter et télécharger une sauvegarde ;
 - consulter des statistiques parfaitement inutiles.
 
-La page ne montre jamais le contenu des tâches, mais la sauvegarde les contient toutes. Les adresses de `ALLOWED_EMAILS` se retirent uniquement dans `compose.yml`.
+La page ne montre jamais le contenu des tâches, mais la sauvegarde les contient toutes. Les administrateurs se changent uniquement dans `compose.yml`.
 
 Avec `OIDC_TRUST_EMAIL=true`, vérifiez que personne ne peut choisir librement son adresse dans le SSO : il suffirait de prendre la vôtre pour devenir administrateur.
 
@@ -97,7 +96,7 @@ Ne copiez pas directement `yfokon-server.db` : la copie pourrait être incomplè
 ## Retirer un accès
 
 - Un appareil : Réglages, Appareils reliés, « Retirer ».
-- Une personne : « Retirer l'accès » dans l'administration, ou enlevez son adresse de `ALLOWED_EMAILS` et redémarrez. La désactiver dans le SSO ne coupe pas ses appareils déjà reliés.
+- Une personne : « Retirer l'accès » dans l'administration. Pour un administrateur, enlevez son adresse de `ADMIN_EMAILS` et redémarrez. La désactiver dans le SSO ne coupe pas ses appareils déjà reliés.
 
 ## En cas de problème
 

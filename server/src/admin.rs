@@ -36,9 +36,6 @@ impl FromRequestParts<Arc<AppState>> for Admin {
         parts: &mut Parts,
         state: &Arc<AppState>,
     ) -> Result<Self, Response> {
-        if state.config.admin_emails.is_empty() {
-            return Err((StatusCode::NOT_FOUND, "Not found").into_response());
-        }
         let refused = Text {
             fr: "Cette page est réservée à l'administrateur du serveur.",
             en: "This page is only for the administrator of the server.",
@@ -175,7 +172,6 @@ fn people(db: &Connection, state: &AppState, lang: Lang) -> rusqlite::Result<Str
     }
     // Those who have never logged in
     let mut waiting: Vec<&String> = (state.config.admin_emails.iter())
-        .chain(&state.config.allowed_emails)
         .chain(&allowed)
         .filter(|email| !people.iter().any(|person| person.email.to_lowercase() == **email))
         .collect();
@@ -212,8 +208,6 @@ fn item(
     };
     let (note, button) = if state.config.is_admin(email) {
         (lang.t(" (admin)", " (admin)"), String::new())
-    } else if state.config.is_allowed(email) {
-        (lang.t(" (réglé dans ALLOWED_EMAILS)", " (set in ALLOWED_EMAILS)"), String::new())
     } else if allowed.contains(&email.to_lowercase()) {
         ("", button("disallow", "quiet", lang.t("Retirer l'accès", "Remove access")))
     } else {
@@ -334,7 +328,7 @@ pub async fn allow(
             "This email address is not valid.",
         ));
     }
-    if !state.config.is_allowed(&email) {
+    if !state.config.is_admin(&email) {
         state.db().execute(
             "INSERT OR IGNORE INTO allowed_emails (email, added_at) VALUES (?1, ?2)",
             params![email, now_ms()],

@@ -17,6 +17,8 @@ use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 use yfokon_server::{AppState, config::Config, serve};
 
+pub const ADMIN: &str = "chef@exemple.fr";
+/// Allowed by the administrator, like autre@exemple.fr.
 pub const EMAIL: &str = "moi@exemple.fr";
 
 /// What the SSO says about the user.
@@ -170,13 +172,16 @@ impl TestServer {
             ("OIDC_ISSUER", sso.url.clone()),
             ("OIDC_CLIENT_ID", "yfokon".to_string()),
             ("OIDC_CLIENT_SECRET", "secret".to_string()),
-            ("ALLOWED_EMAILS", format!("{EMAIL},autre@exemple.fr")),
+            ("ADMIN_EMAILS", " Chef@Exemple.fr ".to_string()),
         ]);
         for (key, value) in changes {
             vars.insert(key, value.to_string());
         }
         let config = Config::from_vars(|key| vars.get(key).cloned()).unwrap();
         let state = Arc::new(AppState::open(config).unwrap());
+        for email in [EMAIL, "autre@exemple.fr"] {
+            state.db().execute("INSERT INTO allowed_emails VALUES (?1, 0)", [email]).unwrap();
+        }
         tokio::spawn(serve(listener, state.clone()));
         let client = Client::builder().redirect(redirect::Policy::none()).build().unwrap();
         Self { url, state, client, dir, sso }
