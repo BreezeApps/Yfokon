@@ -1,4 +1,4 @@
-import Database from "@tauri-apps/plugin-sql";
+import { type SqlDb } from "../db/sql";
 
 /**
  * The `Migration` type in TypeScript represents a database migration with a source version, target
@@ -9,12 +9,12 @@ import Database from "@tauri-apps/plugin-sql";
  * database should be migrated to. This version typically corresponds to a specific schema or data
  * structure that the database should be updated to.
  * @property migrate - The `migrate` property in the `Migration` type is a function that takes a
- * `Database` object as a parameter and returns a `Promise<void>`. This function is responsible for
+ * `SqlDb` object as a parameter and returns a `Promise<void>`. This function is responsible for
  * performing the necessary database migration operations to upgrade the database schema from the
  * `from` version to the `to`
  */
 export type Migration = {
   from: string;
   to: string;
-  migrate: (db: Database) => Promise<void>;
+  migrate: (db: SqlDb) => Promise<void>;
 };
