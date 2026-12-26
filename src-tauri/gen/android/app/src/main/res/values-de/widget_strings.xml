@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Anstehende Aufgaben</string>
+    <string name="widget_empty">Keine offenen Aufgaben</string>
+    <string name="widget_description">Offene Aufgaben, die dringendsten zuerst</string>
+</resources>

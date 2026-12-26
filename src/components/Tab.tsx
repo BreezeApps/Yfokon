@@ -1,27 +1,28 @@
-import { useEffect, useState } from "react";
 import { ModalForm } from "./Modal/ModalForm";
-import { DatabaseService } from "../lib/db/dbClass";
+import { type DataStore } from "../lib/db/dataStore";
 import { Board } from "@/lib/types/Board";
+import { isMobile } from "@/lib/platform";
+import { MenuButton } from "./MenuButton";
 import { getTextColor } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { t } from "i18next";
 import { Gears } from "@getpapillon/papicons"
 
 type props = {
-  dbService: DatabaseService;
+  dbService: DataStore;
+  allBoards: Board[];
   currentBoard: number;
   setCurrentBoard: (id: number) => void;
   handleCreateBoard: (
     _type: "board" | "collection" | "task",
     name: string,
     _description?: string,
-    _date?: Date,
+    _date?: Date | null,
     color?: string,
     _collection_id?: string,
     _id?: number,
   ) => void;
-  reloadList?: boolean;
-  setReloadList: (reload: boolean) => void;
+  reload: () => void;
   contextMenu: (e: React.MouseEvent, boardId: number) => void;
   setShowConfig: (show: boolean) => void;
 };
@@ -32,23 +33,19 @@ type props = {
  */
 export function Tabs({
   dbService,
+  allBoards,
   currentBoard,
   setCurrentBoard,
-  setReloadList,
   handleCreateBoard,
   contextMenu,
   setShowConfig,
-  reloadList,
+  reload,
 }: props) {
-  const [allBoards, setAllBoards] = useState<Board[]>([
-    { id: 0, name: "test", color: "0" },
-  ]);
-
   const handleCreateCollection = async (
     _type: "board" | "collection" | "task",
     name: string,
     _description?: string,
-    _date?: Date,
+    _date?: Date | null,
     color?: string,
     _collection_id?: string,
     _id?: number,
@@ -59,34 +56,34 @@ export function Tabs({
       color: color === undefined ? null : color,
       id: 0,
     });
-    setReloadList(true);
+    reload();
   };
 
-  useEffect(() => {
-    async function fetchBoards() {
-      setAllBoards(await dbService.getAllBoards());
-    }
-    fetchBoards();
-  }, [reloadList]);
   return (
     <>
       <div className="flex items-center justify-between w-full">
         <div className="flex items-center flex-1 overflow-hidden">
           <div className="flex flex-1 overflow-x-auto">
-            {Array.isArray(allBoards) &&
-              allBoards.map((board) => (
-                <button
+            {allBoards.map((board, index) => (
+                <div
+                  role="button"
+                  tabIndex={0}
                   key={board.id}
+                  id={index === 0 ? "two_one-step" : undefined}
                   onContextMenu={(e) => contextMenu(e, board.id)}
-                  onClick={() => {
-                    setCurrentBoard(board.id);
-                    setReloadList(true);
+                  onClick={() => setCurrentBoard(board.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.target === e.currentTarget) {
+                      setCurrentBoard(board.id);
+                    }
                   }}
+                  className="flex items-center justify-center"
                   style={{
-                    height: "34px",
+                    height: isMobile ? "44px" : "34px",
                     minWidth: window.innerWidth < 768 ? "60px" : "80px",
-                    maxWidth: "25rem",
-                    flex: "1 1 auto",
+                    maxWidth: isMobile ? "80vw" : "25rem",
+                    // On mobile, scroll the tabs rather than shrink them
+                    flex: isMobile ? "1 0 auto" : "1 1 auto",
                     textAlign: "center",
                     lineHeight: "22px",
                     padding: "0 6px",
@@ -99,29 +96,29 @@ export function Tabs({
                     borderTopLeftRadius: "6px",
                     borderTopRightRadius: "6px",
                     cursor: "pointer",
-                    background:
-                      board.color === null
-                        ? "var(--color-gray-900)"
-                        : board.color,
+                    background: board.color || "var(--color-gray-900)",
+                    color: getTextColor(board.color || "#101828"),
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     fontSize: window.innerWidth < 768 ? "0.75rem" : "1rem",
                   }}
-                  className={`font-[${getTextColor(board?.color !== null ? board.color : "#000",)}] dark:font-[${getTextColor(board?.color !== null ? board.color : "#101828",)}]`}
                 >
-                  {board.name}
+                  <span className="truncate">{board.name}</span>
                   {currentBoard === board.id ? (
+                    <>
                     <ModalForm
                       id="three-step"
                       type="collection"
                       onCreate={handleCreateCollection}
-                      classname="pl-6"
+                      classname="pl-6 pointer-coarse:pl-1"
                     />
+                    <MenuButton onOpen={(e) => contextMenu(e, board.id)} />
+                    </>
                   ) : (
                     ""
                   )}
-                </button>
+                </div>
               ))}
             <ModalForm
               id="two-step"
@@ -134,7 +131,7 @@ export function Tabs({
 
       <Tooltip>
         <TooltipTrigger
-          className="flex h-7 w-7 cursor-pointer flex-row-reverse justify-self-end"
+          className="flex h-7 w-7 pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center shrink-0 cursor-pointer flex-row-reverse justify-self-end"
           onClick={() => {
             setShowConfig(true);
           }}

@@ -28,10 +28,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: install dependencies (ubuntu only)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: startsWith(matrix.platform, 'ubuntu')
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -129,3 +129,76 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+  # Each architecture is built on its own machine, then both are published under the same name
+  build-server:
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      IMAGE: ghcr.io/breezeapps/yfokon-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: publish the image of this architecture
+        run: |
+          docker buildx build -f server/Dockerfile --provenance=false --push \
+            -t "$IMAGE:${{ github.sha }}-${{ matrix.arch }}" .
+      - name: extract the program
+        run: |
+          docker buildx build -f server/Dockerfile --target binary --output type=local,dest=out .
+          mv out/yfokon-server "yfokon-server-linux-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yfokon-server-linux-${{ matrix.arch }}
+          path: yfokon-server-linux-${{ matrix.arch }}
+
+  publish-server:
+    needs: build-server
+    permissions:
+      packages: write
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/breezeapps/yfokon-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          docker buildx imagetools create \
+            -t "$IMAGE:latest" -t "$IMAGE:$(jq -r .version package.json)" \
+            "$IMAGE:${{ github.sha }}-amd64" "$IMAGE:${{ github.sha }}-arm64"
+
+  # The release is created by build-desktop: one failed platform must not hold the server back
+  release-server:
+    needs: [build-desktop, build-server]
+    if: ${{ !cancelled() && needs.build-server.result == 'success' }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yfokon-server-linux-*
+          path: out
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$(jq -r .version package.json)" out/* --clobber

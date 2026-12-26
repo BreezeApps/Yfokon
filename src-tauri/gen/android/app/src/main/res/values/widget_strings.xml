@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Upcoming tasks</string>
+    <string name="widget_empty">No tasks to do</string>
+    <string name="widget_description">Your unfinished tasks, the soonest due first</string>
+</resources>

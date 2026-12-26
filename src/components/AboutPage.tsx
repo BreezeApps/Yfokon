@@ -1,9 +1,9 @@
 import { Button } from "./ui/button";
 import { t } from "i18next";
-import { getVersion } from "@tauri-apps/api/app"
+import { getVersion, openUrl } from "@platform/system";
 import { useEffect, useState, useMemo } from "react";
 import i18n, { getDate } from "../lib/i18n";
-import { openUrl } from "@tauri-apps/plugin-opener"
+import { useBackButton } from "@/Hooks/useBackButton";
 import { Calendar, Code, User, Mail, Globe, Cross } from "@getpapillon/papicons";
 
 type props = {
@@ -12,13 +12,15 @@ type props = {
 };
 
 const CONTACT_INFO = {
-  email: "contact@marvideo.fr",
+  email: "me@marvideo.fr",
   website: "https://marvideo.fr",
 };
 
 export function AboutPage({ show, setShow }: props) {
   const [version, setVersion] = useState<string>("")
   const [buildDateFormatted, setBuildDateFormatted] = useState<string>("")
+
+  useBackButton(show, () => setShow(false));
 
   useEffect(() => {
     if (!show) return; // Only fetch version when modal is shown

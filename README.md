@@ -2,12 +2,12 @@
 # <p align="center">Yfokon</p>
 
 ![Tauri](https://img.shields.io/badge/Tauri-47848F?style=flat-square&logo=tauri&logoColor=white)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey?style=flat-square)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Android-lightgrey?style=flat-square)
 ![Release](https://img.shields.io/github/v/release/BreezeApps/yfokon?style=flat-square)
 ![Website](https://img.shields.io/badge/Website-https://breezeapps.marvideo.fr/Yfokon-0a0a0a?style=flat-square&logo=google-chrome&link=https://breezeapps.github.io/Yfokon/)
 ![GitHub Downloads](https://img.shields.io/github/downloads/BreezeApps/Yfokon/total?label=Number%20of%20downloads)
 
-**Yfokon** est une application développée en **Tauri** qui permet de créer et gérer simplement des listes de tâches. L’application est disponible pour Windows et Linux.
+**Yfokon** est une application développée en **Tauri** qui permet de créer et gérer simplement des listes de tâches. L’application est disponible pour Windows, Linux et Android.
 
 ## 📥 Installation
 Pour utiliser l'application, rendez-vous directement sur [https://breezeapps.marvideo.fr/yfokon/](https://breezeapps.marvideo.fr/yfokon/) ou sur [Github Release](https://github.com/BreezeApps/Yfokon/releases/latest) pour télécharger la version adaptée à votre système.
@@ -64,13 +64,16 @@ Les builds seront créés dans le dossier `src-tauri/target/release/bundle`.
   - Déplacer, avec la souris, les tâches au sein d'une liste.
 
 - Toute modification est enregistrée automatiquement.
+- Une notification prévient quand une tâche arrive à échéance. Sur ordinateur, l'application doit être ouverte ; sinon, la notification arrive au prochain lancement.
+- Un widget Android affiche les tâches à venir sur l'écran d'accueil.
 - On peut exporter en pdf les listes d'un onglet et les tâches d'une liste.
 - Données :
  Les données sont gérées dans une base de données au format SQLite. Vous pouvez :
     - Choisir l'emplacement de la base de données.
     - Sauvegarder la base de données.
 - Version : surveillance de l'existence d'une version plus récente de l'application Yfokon. Yfokon vous propose une mise à jour automatique de l'application directement depuis le site Github.
-- **Multi-plateforme :** Compatible avec Windows et Linux.
+- **Synchronisation (facultative) :** en reliant vos appareils à un [serveur Yfokon](server/README.md) que vous installez, vous retrouvez les mêmes tâches sur PC, sur Android et dans un navigateur. Sans serveur, tout reste sur votre appareil.
+- **Multi-plateforme :** Compatible avec Windows, Linux et Android.
 
 ## 🖼️ Aperçu
 <img src="https://breezeapps.marvideo.fr/yfokon/assets/screenshots.png" width="1000"/>

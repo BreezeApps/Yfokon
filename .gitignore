@@ -15,7 +15,7 @@ pnpm-debug.log*
 # Rust build artifacts
 /target/
 **/*.rs.bk
-src-tauri/gen/
+src-tauri/gen/schemas/
 
 # Environment variables
 .env*
@@ -31,3 +31,8 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Server build
+/server/target/
+.superpowers/
+/dist-web/

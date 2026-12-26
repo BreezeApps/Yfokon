@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Tâches à venir</string>
+    <string name="widget_empty">Aucune tâche à faire</string>
+    <string name="widget_description">Tes tâches à faire, les plus urgentes en premier</string>
+</resources>

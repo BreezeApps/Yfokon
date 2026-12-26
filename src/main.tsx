@@ -1,12 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { LoadApp } from "./LoadApp";
+import { Root } from "@platform/Root";
 import { LoadingProvider } from "./Hooks/useLoadingScreen";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <LoadingProvider >
-      <LoadApp />
+      <Root />
     </LoadingProvider>
   </React.StrictMode>
 );

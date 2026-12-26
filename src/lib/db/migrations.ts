@@ -1,13 +1,20 @@
-import Database from "@tauri-apps/plugin-sql";
+import { type SqlDb } from "./sql";
 import { Migration } from "../types/Migrations";
 import { setupOptions } from "./setupOptions";
+
+/** The dates of last change of each table, one per group of columns that change together. */
+const DATE_COLUMNS = {
+  boards: ["content_at"],
+  collections: ["content_at"],
+  tasks: ["content_at", "status_at", "position_at"],
+};
 
 /* The `Migrations` class manages database migrations and versioning, including running
 migrations and updating database options. */
 export class Migrations {
-  private db: Database;
+  private db: SqlDb;
 
-  constructor(db: Database) {
+  constructor(db: SqlDb) {
     this.db = db;
   }
 
@@ -63,6 +70,37 @@ export class Migrations {
         }
       },
     },
+    {
+      // Everything the sync needs. Each step can run twice, in case the app stops halfway.
+      from: "0.8.0",
+      to: "1.1.0",
+      migrate: async () => {
+        for (const [table, dates] of Object.entries(DATE_COLUMNS)) {
+          await this.addColumn(table, "uid", "TEXT");
+          for (const column of ["created_at", ...dates, "dirty"]) {
+            await this.addColumn(table, column, "INTEGER NOT NULL DEFAULT 0");
+          }
+          await this.db.execute(
+            `CREATE UNIQUE INDEX IF NOT EXISTS ${table}_uid ON ${table} (uid);`
+          );
+        }
+        await this.execAll([
+          `CREATE TABLE IF NOT EXISTS sync_deletions (
+            uid TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+          );`,
+          // One row when the database is linked to an account, none otherwise
+          `CREATE TABLE IF NOT EXISTS sync_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            server_url TEXT NOT NULL,
+            account_id TEXT NOT NULL,
+            epoch TEXT NOT NULL DEFAULT '',
+            cursor INTEGER NOT NULL DEFAULT 0
+          );`,
+          "DELETE FROM options WHERE key IN ('syncActive', 'syncUrl');",
+        ]);
+      },
+    },
   ];
 
   /* ==================== MIGRATION RUNNER ===================== */
@@ -87,7 +125,27 @@ export class Migrations {
       console.log("Base de données déjà à jour.");
     }
 
+    await this.fillMissingUids();
     await setupOptions(this.db);
+  }
+
+  /**
+   * Completes the rows that existed before the sync, or that an older version of the app added since.
+   */
+  private async fillMissingUids() {
+    const now = Date.now();
+    for (const [table, dates] of Object.entries(DATE_COLUMNS)) {
+      // The ids give the order in which the rows were created
+      await this.db.execute(
+        `UPDATE ${table} SET
+          uid = lower(hex(randomblob(16))),
+          created_at = ?1 - (SELECT MAX(id) FROM ${table}) + id,
+          ${dates.map((column) => `${column} = ?1`).join(", ")},
+          dirty = dirty + 1
+        WHERE uid IS NULL;`,
+        [now]
+      );
+    }
   }
 
   /* ==================== OPTIONS UTILS ===================== */
@@ -121,6 +179,14 @@ export class Migrations {
   }
 
   /* ==================== SQL HELPERS ===================== */
+  private async addColumn(table: string, column: string, type: string) {
+    const columns = await this.db.select<{ name: string }[]>(
+      `PRAGMA table_info(${table});`
+    );
+    if (columns.some(({ name }) => name === column)) return;
+    await this.db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type};`);
+  }
+
   private async execAll(queries: string[]) {
     for (const query of queries) {
       await this.db.execute(query);

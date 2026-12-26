@@ -1,6 +1,6 @@
 import Joyride, { CallBackProps, STATUS, Step } from "react-joyride";
 import { useSetState } from "react-use";
-import { DatabaseService } from "../lib/db/dbClass";
+import { type DataStore } from "../lib/db/dataStore";
 import { useTranslation } from "react-i18next";
 
 interface State {
@@ -16,7 +16,7 @@ export function OnBoarding({
   run,
   setRun,
 }: {
-  dbService: DatabaseService;
+  dbService: DataStore;
   run: boolean;
   setRun: (run: boolean) => void;
 }) {

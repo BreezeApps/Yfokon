@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -15,17 +15,21 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { getDateFormatPlaceholder, getFormattedDate } from "@/lib/i18n";
 
 export function DateTimePicker12h({
+  value: date,
   onChange,
 }: {
-  onChange: (e: Date) => void;
+  value: Date | null;
+  onChange: (e: Date | null) => void;
 }) {
-  const [date, setDate] = useState<Date>();
   const [isOpen, setIsOpen] = useState(false);
 
   const hours = Array.from({ length: 12 }, (_, i) => i + 1);
   const handleDateSelect = (selectedDate: Date | undefined) => {
     if (selectedDate) {
-      setDate(selectedDate);
+      const newDate = new Date(selectedDate);
+      // The calendar returns midnight: keep the time already chosen
+      if (date) newDate.setHours(date.getHours(), date.getMinutes());
+      onChange(newDate);
     }
   };
 
@@ -42,23 +46,16 @@ export function DateTimePicker12h({
       } else if (type === "minute") {
         newDate.setMinutes(parseInt(value));
       } else if (type === "ampm") {
-        const currentHours = newDate.getHours();
         newDate.setHours(
-          value === "PM" ? currentHours + 12 : currentHours - 12,
+          (newDate.getHours() % 12) + (value === "PM" ? 12 : 0),
         );
       }
-      setDate(newDate);
+      onChange(newDate);
     }
   };
 
-  useEffect(() => {
-    if (date) {
-      onChange(date);
-    }
-  }, [isOpen]);
-
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover modal open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -75,11 +72,12 @@ export function DateTimePicker12h({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0">
+      <PopoverContent className="w-auto p-0 max-h-(--radix-popover-content-available-height) overflow-y-auto">
         <div className="sm:flex">
           <Calendar
             mode="single"
-            selected={date}
+            selected={date ?? undefined}
+            defaultMonth={date ?? undefined}
             onSelect={handleDateSelect}
             initialFocus
           />

@@ -1,96 +1,74 @@
+import { RefObject } from "react";
 import { type Task } from "@/lib/types/Task";
 import { Checkbox } from "./ui/checkbox";
-import { getDate, getRelativeTime } from "@/lib/i18n";
-import { t } from "i18next";
-import { DatabaseService } from "@/lib/db/dbClass";
+import { type DataStore } from "@/lib/db/dataStore";
+import { MenuButton } from "./MenuButton";
+import { isTouchEvent } from "@/lib/platform";
+import { type TaskTooltipHandle } from "./TaskTooltip";
 
 export function TaskComp({
   dbService,
-  setReloadList,
+  reload,
   task,
   contextMenuTask,
-  setShowTaskInfo,
-  setTooltipPos,
-  setDescription,
-  setName,
-  setDuedate,
+  editTask,
+  tooltip,
 }: {
-  dbService: DatabaseService;
-  setReloadList: (reload: boolean) => void;
+  dbService: DataStore;
+  reload: () => void;
   task: Task;
   contextMenuTask: (e: React.MouseEvent, id: number) => void;
-  setShowTaskInfo: (show: boolean) => void;
-  setTooltipPos: (pos: { x: number; y: number }) => void;
-  setDescription: (description: string) => void;
-  setName: (name: string) => void;
-  setDuedate: (description: string) => void;
+  editTask: (id: number) => void;
+  tooltip: RefObject<TaskTooltipHandle | null>;
 }) {
-
-  async function checkedDoneTask(task: Task, checked: boolean) {
-    if (checked) {
-      await dbService.updateTask({
-        id: task.id,
-        names: task.names === null ? "" : task.names,
-        descriptions: task.descriptions === null ? "" : task.descriptions,
-        due_date: task.due_date === null ? new Date() : task.due_date,
-        collection_id: 0,
-        task_order: 0,
-        status: "done",
-      });
-    } else {
-      await dbService.updateTask({
-        id: task.id,
-        names: task.names === null ? "" : task.names,
-        descriptions: task.descriptions === null ? "" : task.descriptions,
-        due_date: task.due_date === null ? new Date() : task.due_date,
-        collection_id: 0,
-        task_order: 0,
-        status: "pending",
-      });
-    }
-    setReloadList(true);
-  }
-
   return (
     <div
-      key={task.id}
       id={"seven-step"}
       className={`${
         task.status === "done"
           ? "bg-gray-200 dark:bg-blue-950 text-slate-500 dark:text-blue-400"
           : "bg-gray-300 dark:bg-blue-950 text-slate-800 dark:text-white"
-      } flex w-full h-6 items-center rounded-md transition-all hover:bg-slate-300 dark:hover:bg-blue-600 dark:focus:bg-blue-400 focus:bg-slate-100 dark:active:bg-blue-400 active:bg-slate-100`}
+      } flex w-full h-6 pointer-coarse:h-11 items-center rounded-md transition-all hover:bg-slate-300 dark:hover:bg-blue-600 dark:focus:bg-blue-400 focus:bg-slate-100 dark:active:bg-blue-400 active:bg-slate-100`}
       onContextMenu={(e) => {
+        // On touch screens, a long press drags the task
+        if (isTouchEvent(e)) {
+          e.preventDefault();
+          return;
+        }
+        tooltip.current?.hide();
         contextMenuTask(e, task.id);
       }}
+      onClick={(e) => {
+        // No hover on touch screens: a tap shows the details
+        if (isTouchEvent(e)) editTask(task.id);
+      }}
       style={{ userSelect: "none", cursor: "pointer" }}
-      onMouseMove={(e) => {
-        setTooltipPos({ x: e.clientX, y: e.clientY });
-        setName(task.names || "");
-        setDescription(task.descriptions === null ? "" : task.descriptions);
-        const dateText =
-          task.due_date !== null
-            ? `${getRelativeTime(task.due_date)} (${getDate(task.due_date)})`
-            : t("NoDue");
-        setDuedate(dateText);
-        setShowTaskInfo(true);
+      onPointerMove={(e) => {
+        if (e.pointerType === "mouse") {
+          tooltip.current?.show(task, e.clientX, e.clientY);
+        }
       }}
-      onMouseOut={() => {
-        setShowTaskInfo(false);
-      }}
+      onPointerLeave={() => tooltip.current?.hide()}
     >
       <Checkbox
+        className="pointer-coarse:size-6 pointer-coarse:mx-1.5"
+        onClick={(e) => e.stopPropagation()}
         checked={task.status === "done"}
-        onCheckedChange={async (e) => {
-          await checkedDoneTask(task, e === "indeterminate" ? false : e);
+        onCheckedChange={async (checked) => {
+          await dbService.setTaskStatus(
+            task.id,
+            checked === true ? "done" : "pending",
+          );
+          reload();
         }}
       />
       <span
-        className="pl-2 truncate"
+        className="pl-2 truncate flex-1 text-left"
         style={{ userSelect: "none", cursor: "pointer" }}
       >
         {task.names}
       </span>
+      <MenuButton onOpen={(e) => contextMenuTask(e, task.id)} />
     </div>
   );
 }

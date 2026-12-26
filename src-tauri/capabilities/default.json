@@ -15,29 +15,20 @@
     "dialog:allow-message",
     "notification:default",
     "fs:default",
-    {
-      "identifier": "http:default",
-      "all": true,
-      "allow": [
-        {
-          "url": "http://*"
-        },
-        {
-          "url": "https://"
-        }
-      ],
-      "deny": [
-        {
-          "url": "https://private.tauri.app"
-        }
-      ]
-    },
     "fs:allow-app-write",
     "fs:allow-appconfig-write",
     "fs:allow-copy-file",
     "process:allow-restart",
     "process:allow-exit",
     "store:default",
-    "opener:allow-default-urls"
+    "opener:allow-default-urls",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://*:*" },
+        { "url": "http://localhost:*" },
+        { "url": "http://127.0.0.1:*" }
+      ]
+    }
   ]
 }

@@ -1,18 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Yfokon",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "identifier": "fr.breezeapps.yfokon",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "beforeBuildCommand": "pnpm build",
     "devUrl": "http://localhost:5173",
     "frontendDist": "../dist"
-  },
-  "plugins": {
-    "sql": {
-      "preload": ["sqlite:tasks.db"]
-    }
   },
   "app": {
     "windows": [
@@ -38,11 +33,11 @@
       "icons/icon.ico"
     ],
     "category": "Utility",
+    "licenseFile": "../LICENSE",
     "shortDescription": "Gestionnaire de tâches moderne et rapide.",
     "longDescription": "Yfokon est une application open-source permettant de gérer facilement ses tâches avec une interface moderne et fluide.",
     "externalBin": [],
     "copyright": "Copyright © 2026 BreezeApps",
-    "license": "",
     "linux": {
       "appimage": {
         "bundleMediaFramework": false,

@@ -21,7 +21,8 @@
     "noFallthroughCasesInSwitch": true,
     "rootDir": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@platform/*": ["./src/platform/tauri/*"]
     }
   },
   "include": ["src"],
