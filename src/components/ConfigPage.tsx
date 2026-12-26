@@ -31,6 +31,8 @@ import { applyTheme, toTheme, type Theme } from "@/lib/theme";
 import { useBackButton } from "@/Hooks/useBackButton";
 import { isMobile } from "@/lib/platform";
 import { AboutPage } from "./AboutPage";
+import { SyncSettings } from "./SyncSettings";
+import { type SyncService, type SyncStatus } from "@/lib/sync/syncService";
 
 type props = {
   dbService: DatabaseService;
@@ -38,6 +40,7 @@ type props = {
   setShow: (show: boolean) => void;
   reloadDb: () => Promise<void>;
   onSaved: () => void;
+  sync: { service: SyncService | null; status: SyncStatus };
 };
 
 /**
@@ -45,7 +48,7 @@ type props = {
  * selection, language selection, font size selection, and advanced settings like database path, backup creation, and backup
  * import.
  */
-export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved }: props) {
+export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, sync }: props) {
   const [dbPath, setDbPath] = useState<string | null>("");
   const [language, setLanguage] = useState<string>("");
   const [theme, setTheme] = useState<Theme>("system");
@@ -194,6 +197,7 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved }: prop
             <Label htmlFor="notifications">{t("Due_Notifications")}</Label>
           </div>
         </div>
+        {show && <SyncSettings service={sync.service} status={sync.status} />}
         {/* <div className="space-y-4">
           <h2 className="text-lg font-semibold text-gray-700 dark:text-white">
             {t("Feature_Toggles")}

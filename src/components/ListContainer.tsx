@@ -4,6 +4,7 @@ import { ModalForm } from "./Modal/ModalForm";
 import { ReactSortable } from "react-sortablejs";
 import { Board } from "@/lib/types/Board";
 import { Collection } from "@/lib/types/Collection";
+import { setDragging } from "@/lib/dragging";
 import { isMobile } from "@/lib/platform";
 import { getTextColor } from "@/lib/utils";
 import { MenuButton } from "./MenuButton";
@@ -185,6 +186,8 @@ export const ListContainer = memo(function ListContainer({
                       }
                       style={{ userSelect: "none", cursor: "pointer" }}
                       group="shared"
+                      onStart={() => setDragging(true)}
+                      onEnd={() => setDragging(false)}
                       animation={200}
                       delay={isMobile ? 250 : 100}
                       touchStartThreshold={8}

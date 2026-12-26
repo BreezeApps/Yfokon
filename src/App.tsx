@@ -27,6 +27,8 @@ import {
 } from "./lib/dueNotifications";
 import { exportPdf } from "./lib/exportPdf";
 import { type Board } from "./lib/types/Board";
+import { useSync } from "./Hooks/useSync";
+import { SyncBanner } from "./components/SyncSettings";
 
 function displayBoardMenu(event: React.MouseEvent, boardId: number) {
   contextMenu.show({ id: "board-menu", props: { boardId }, event });
@@ -86,6 +88,7 @@ function App({
   const tooltip = useRef<TaskTooltipHandle>(null);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const sync = useSync(dbService, reload);
 
   async function reloadDatabase() {
     await reloadDb();
@@ -343,6 +346,7 @@ function App({
           show={showConfig}
           setShow={setShowConfig}
           onSaved={reload}
+          sync={sync}
         />
         {/* <CalendarPage
           show={showCalendar}
@@ -365,6 +369,7 @@ function App({
           setShowConfig={setShowConfig}
         />
       </div>
+      <SyncBanner status={sync.status} openSettings={() => setShowConfig(true)} />
       <ModalForm
         type={infoType === null ? "task" : infoType}
         onCreate={handleModify}

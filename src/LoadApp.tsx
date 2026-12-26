@@ -12,6 +12,7 @@ import { FirstStartScreen } from "./components/FirstStartScreen";
 import { getConfig, setConfig } from "./lib/db/dbManager";
 import { isMobile } from "./lib/platform";
 import { applyTheme, toTheme } from "./lib/theme";
+import { flushSync } from "./Hooks/useSync";
 import { applyFontSize, toFontSize } from "./lib/fontSize";
 
 async function applySavedPreferences() {
@@ -89,6 +90,7 @@ export function LoadApp() {
           const config = await load("config.json");
           await config.set("lastOpenBoard", currentBoard.toString());
           await config.save();
+          await flushSync();
           await dbService.close();
         }
       } catch (e) {
