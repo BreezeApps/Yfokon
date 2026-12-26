@@ -2,7 +2,7 @@
 name = "yfokon"
 version = "0.9.4"
 description = "Application de gestion de taches et listes"
-authors = ["marvideomc.pro@gmail.com"]
+authors = ["me@marvideo.fr"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

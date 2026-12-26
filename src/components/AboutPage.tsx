@@ -12,7 +12,7 @@ type props = {
 };
 
 const CONTACT_INFO = {
-  email: "contact@marvideo.fr",
+  email: "me@marvideo.fr",
   website: "https://marvideo.fr",
 };
 
