@@ -1,5 +1,5 @@
 import { memo, RefObject, useEffect, useState } from "react";
-import { DatabaseService } from "../lib/db/dbClass";
+import { type DataStore } from "../lib/db/dataStore";
 import { ModalForm } from "./Modal/ModalForm";
 import { ReactSortable } from "react-sortablejs";
 import { Board } from "@/lib/types/Board";
@@ -25,7 +25,7 @@ export const ListContainer = memo(function ListContainer({
   editTask,
   tooltip,
 }: {
-  dbService: DatabaseService;
+  dbService: DataStore;
   board: Board | undefined;
   reloadKey: number;
   reload: () => void;

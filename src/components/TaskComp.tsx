@@ -1,7 +1,7 @@
 import { RefObject } from "react";
 import { type Task } from "@/lib/types/Task";
 import { Checkbox } from "./ui/checkbox";
-import { DatabaseService } from "@/lib/db/dbClass";
+import { type DataStore } from "@/lib/db/dataStore";
 import { MenuButton } from "./MenuButton";
 import { isTouchEvent } from "@/lib/platform";
 import { type TaskTooltipHandle } from "./TaskTooltip";
@@ -14,7 +14,7 @@ export function TaskComp({
   editTask,
   tooltip,
 }: {
-  dbService: DatabaseService;
+  dbService: DataStore;
   reload: () => void;
   task: Task;
   contextMenuTask: (e: React.MouseEvent, id: number) => void;

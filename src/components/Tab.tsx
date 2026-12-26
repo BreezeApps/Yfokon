@@ -1,5 +1,5 @@
 import { ModalForm } from "./Modal/ModalForm";
-import { DatabaseService } from "../lib/db/dbClass";
+import { type DataStore } from "../lib/db/dataStore";
 import { Board } from "@/lib/types/Board";
 import { isMobile } from "@/lib/platform";
 import { MenuButton } from "./MenuButton";
@@ -9,7 +9,7 @@ import { t } from "i18next";
 import { Gears } from "@getpapillon/papicons"
 
 type props = {
-  dbService: DatabaseService;
+  dbService: DataStore;
   allBoards: Board[];
   currentBoard: number;
   setCurrentBoard: (id: number) => void;
