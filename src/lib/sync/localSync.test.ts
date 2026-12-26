@@ -180,3 +180,18 @@ describe("syncOnce", () => {
     expect((await sync.collectChanges()).changes.tasks.length).toBe(1);
   });
 });
+
+test("a big first sync does not block the database for long", async () => {
+  db.raw.exec(`INSERT INTO boards (id, uid, name) VALUES (1000, 'gb', 'Grand');
+    INSERT INTO collections (id, uid, board_id, names) VALUES (1000, 'gl', 1000, 'Grande');
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
+    INSERT INTO tasks (uid, collection_id, names, status, task_order, dirty)
+      SELECT 'g' || i, 1000, 'Tache', 'pending', i, 1 FROM n;`);
+  const collected = await sync.collectChanges();
+  expect(collected.changes.tasks.length).toBe(5000);
+  const start = performance.now();
+  await sync.applyChanges(collected, answer());
+  // Other writes fail after 5 s. This took 3 s on a PC when it was quadratic, now a few ms
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect((await sync.collectChanges()).changes.tasks).toEqual([]);
+});

@@ -23,13 +23,22 @@ impl Server {
     }
 
     fn send_as(&mut self, account: &str, body: Value) -> Result<SyncResponse, SyncError> {
+        self.send_at(NOW, account, body)
+    }
+
+    fn send_at(
+        &mut self,
+        now: i64,
+        account: &str,
+        body: Value,
+    ) -> Result<SyncResponse, SyncError> {
         let mut full = json!({ "protocol": 1, "epoch": "", "cursor": 0,
             "boards": [], "collections": [], "tasks": [], "deletions": [] });
         for (key, value) in body.as_object().unwrap() {
             full[key] = value.clone();
         }
         let request: SyncRequest = serde_json::from_value(full).unwrap();
-        merge(&mut self.0, account, request, NOW)
+        merge(&mut self.0, account, request, now)
     }
 
     fn send(&mut self, body: Value) -> SyncResponse {
@@ -267,4 +276,28 @@ fn hundreds_of_tasks_can_be_sent_at_once() {
     let tasks: Vec<Value> = (0..2000).map(|i| task(&format!("t{i}"), "l1", json!({}))).collect();
     server.send(json!({ "tasks": tasks }));
     assert_eq!(server.all().tasks.len(), 2001);
+}
+
+#[test]
+fn edits_are_kept_when_the_clock_of_the_server_goes_back() {
+    let mut server = Server::filled();
+    let boot = 10;
+    let edits = json!({
+        "boards": [board("b", "Travail", 200)],
+        "collections": [{ "uid": "l1", "board_uid": "b", "names": "Courses", "color": null,
+                          "created_at": 1, "content_at": 200 }],
+        "tasks": [task("t", "l2", json!({ "names": "Lait", "status": "done",
+            "content_at": 200, "status_at": 200, "position_at": 200 }))],
+    });
+    let answer = server.send_at(boot, "a", edits).unwrap();
+    assert_eq!(answer.boards[0].name, "Travail");
+    assert_eq!(answer.collections[0].names, "Courses");
+    let task_ = &answer.tasks[0];
+    assert_eq!(
+        (task_.names.as_deref(), task_.status.as_str(), task_.collection_uid.as_str()),
+        (Some("Lait"), "done", "l2")
+    );
+    // An older edit still loses
+    let old = json!({ "boards": [board("b", "Ancien", 50)] });
+    assert_eq!(server.send_at(boot, "a", old).unwrap().boards[0].name, "Travail");
 }

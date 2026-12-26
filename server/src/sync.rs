@@ -94,6 +94,9 @@ enum Parent {
 ///
 /// The most recent change wins, separately for each group of columns that has its own date. A
 /// deletion always wins. On error, or when the answer is a reset, nothing is saved.
+///
+/// Dates in the future are brought back to `now`, but never below the date they replace: when the
+/// clock of the server is late, a new edit must still win.
 pub fn merge(
     conn: &mut Connection,
     account: &str,
@@ -204,16 +207,18 @@ impl Merger<'_> {
     fn board(&mut self, board: &Board) -> Result<(), SyncError> {
         self.changed |= self.tx.prepare_cached(
             "INSERT INTO boards (account_id, uid, rev, name, color, created_at, content_at)
-             VALUES (:account, :uid, :rev, :name, :color, :created_at, :content_at)
+             VALUES (:account, :uid, :rev, :name, :color, min(:created_at, :now),
+               min(:content_at, :now))
              ON CONFLICT DO UPDATE SET rev = excluded.rev, name = excluded.name,
-               color = excluded.color, content_at = excluded.content_at
-             WHERE deleted = 0 AND excluded.content_at > content_at",
+               color = excluded.color,
+               content_at = min(:content_at, max(:now, content_at + 1))
+             WHERE deleted = 0 AND :content_at > content_at",
         )?
         .execute(named_params! {
-            ":account": self.account, ":uid": board.uid, ":rev": self.rev,
+            ":account": self.account, ":now": self.now, ":uid": board.uid, ":rev": self.rev,
             ":name": board.name, ":color": board.color,
-            ":created_at": board.created_at.min(self.now),
-            ":content_at": board.content_at.min(self.now),
+            ":created_at": board.created_at,
+            ":content_at": board.content_at,
         })? > 0;
         Ok(())
     }
@@ -228,16 +233,18 @@ impl Merger<'_> {
         self.changed |= self.tx.prepare_cached(
             "INSERT INTO collections
                (account_id, uid, board_uid, rev, names, color, created_at, content_at)
-             VALUES (:account, :uid, :board, :rev, :names, :color, :created_at, :content_at)
+             VALUES (:account, :uid, :board, :rev, :names, :color, min(:created_at, :now),
+               min(:content_at, :now))
              ON CONFLICT DO UPDATE SET rev = excluded.rev, names = excluded.names,
-               color = excluded.color, content_at = excluded.content_at
-             WHERE deleted = 0 AND excluded.content_at > content_at",
+               color = excluded.color,
+               content_at = min(:content_at, max(:now, content_at + 1))
+             WHERE deleted = 0 AND :content_at > content_at",
         )?
         .execute(named_params! {
-            ":account": self.account, ":uid": collection.uid, ":board": collection.board_uid,
+            ":account": self.account, ":now": self.now, ":uid": collection.uid, ":board": collection.board_uid,
             ":rev": self.rev, ":names": collection.names, ":color": collection.color,
-            ":created_at": collection.created_at.min(self.now),
-            ":content_at": collection.content_at.min(self.now),
+            ":created_at": collection.created_at,
+            ":content_at": collection.content_at,
         })? > 0;
         if is_new && matches!(parent, Parent::Deleted) {
             self.delete("collection", &collection.uid)?;
@@ -251,34 +258,34 @@ impl Merger<'_> {
         if matches!(parent, Parent::Unknown) {
             return Ok(false);
         }
-        let position_at = task.position_at.min(self.now);
         self.changed |= self.tx.prepare_cached(
             "INSERT INTO tasks (account_id, uid, collection_uid, rev, task_order, names,
                descriptions, due_date, status, created_at, content_at, status_at, position_at)
              VALUES (:account, :uid, :list, :rev, :task_order, :names, :descriptions, :due_date,
-               :status, :created_at, :content_at, :status_at, :position_at)
+               :status, min(:created_at, :now), min(:content_at, :now), min(:status_at, :now),
+               min(:position_at, :now))
              ON CONFLICT DO UPDATE SET
                rev = excluded.rev,
-               names = iif(excluded.content_at > content_at, excluded.names, names),
-               descriptions = iif(excluded.content_at > content_at, excluded.descriptions, descriptions),
-               due_date = iif(excluded.content_at > content_at, excluded.due_date, due_date),
-               status = iif(excluded.status_at > status_at, excluded.status, status),
-               collection_uid = iif(excluded.position_at > position_at, excluded.collection_uid, collection_uid),
-               task_order = iif(excluded.position_at > position_at, excluded.task_order, task_order),
-               content_at = max(excluded.content_at, content_at),
-               status_at = max(excluded.status_at, status_at),
-               position_at = max(excluded.position_at, position_at)
-             WHERE deleted = 0 AND (excluded.content_at > content_at
-               OR excluded.status_at > status_at OR excluded.position_at > position_at)",
+               names = iif(:content_at > content_at, excluded.names, names),
+               descriptions = iif(:content_at > content_at, excluded.descriptions, descriptions),
+               due_date = iif(:content_at > content_at, excluded.due_date, due_date),
+               status = iif(:status_at > status_at, excluded.status, status),
+               collection_uid = iif(:position_at > position_at, excluded.collection_uid, collection_uid),
+               task_order = iif(:position_at > position_at, excluded.task_order, task_order),
+               content_at = iif(:content_at > content_at, min(:content_at, max(:now, content_at + 1)), content_at),
+               status_at = iif(:status_at > status_at, min(:status_at, max(:now, status_at + 1)), status_at),
+               position_at = iif(:position_at > position_at, min(:position_at, max(:now, position_at + 1)), position_at)
+             WHERE deleted = 0 AND (:content_at > content_at
+               OR :status_at > status_at OR :position_at > position_at)",
         )?
         .execute(named_params! {
-            ":account": self.account, ":uid": task.uid, ":list": task.collection_uid,
+            ":account": self.account, ":now": self.now, ":uid": task.uid, ":list": task.collection_uid,
             ":rev": self.rev, ":task_order": task.task_order, ":names": task.names,
             ":descriptions": task.descriptions, ":due_date": task.due_date, ":status": task.status,
-            ":created_at": task.created_at.min(self.now),
-            ":content_at": task.content_at.min(self.now),
-            ":status_at": task.status_at.min(self.now),
-            ":position_at": position_at,
+            ":created_at": task.created_at,
+            ":content_at": task.content_at,
+            ":status_at": task.status_at,
+            ":position_at": task.position_at,
         })? > 0;
         if matches!(parent, Parent::Deleted) {
             // Unless the server knows a more recent list, the task goes with its list

@@ -180,11 +180,12 @@ function Content({ service, status }: { service: SyncService; status: SyncStatus
           <p>{t("Sync_Choose", { email: status.email })}</p>
           <p className="text-sm text-gray-600 dark:text-gray-400">{t("Sync_Choose_Copy")}</p>
           <Failure reason={status.failure} />
+          {status.busy && <p role="status">{t("Sync_Running")}</p>}
           <div className="flex flex-col items-start gap-2">
-            <Button type="button" onClick={() => service.choose("merge")}>
+            <Button type="button" disabled={status.busy} onClick={() => service.choose("merge")}>
               {t("Sync_Merge")}
             </Button>
-            <Button type="button" variant="outline" onClick={() => service.choose("keep_account")}>
+            <Button type="button" disabled={status.busy} variant="outline" onClick={() => service.choose("keep_account")}>
               {t("Sync_Keep_Account")}
             </Button>
             {confirming ? (
@@ -193,6 +194,7 @@ function Content({ service, status }: { service: SyncService; status: SyncStatus
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
+                    disabled={status.busy}
                     variant="destructive"
                     onClick={() => {
                       setConfirming(false);
@@ -201,17 +203,17 @@ function Content({ service, status }: { service: SyncService; status: SyncStatus
                   >
                     {t("Sync_Replace_Account")}
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
+                  <Button type="button" disabled={status.busy} variant="outline" onClick={() => setConfirming(false)}>
                     {t("Cancel")}
                   </Button>
                 </div>
               </div>
             ) : (
-              <Button type="button" variant="outline" onClick={() => setConfirming(true)}>
+              <Button type="button" disabled={status.busy} variant="outline" onClick={() => setConfirming(true)}>
                 {t("Sync_Keep_Device")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => service.disconnect()}>
+            <Button type="button" disabled={status.busy} variant="ghost" onClick={() => service.disconnect()}>
               {t("Sync_Stay_Local")}
             </Button>
           </div>

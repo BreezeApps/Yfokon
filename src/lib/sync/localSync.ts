@@ -108,15 +108,18 @@ export class LocalSync {
 
   async applyChanges({ changes, versions }: Collected, response: SyncResponse) {
     // First: from here on, a row still marked as changed was changed during the exchange
+    // The rows deleted below stay marked: if the app stops before, the server must be told about
+    // them again, or it would never repeat an old deletion
+    const deleted = new Set(response.deletions.map(({ uid }) => uid));
     for (const table of TABLES) {
-      if (versions[table].length === 0) continue;
+      const sent = versions[table].filter(({ uid }) => !deleted.has(uid));
+      if (sent.length === 0) continue;
+      // The list is read once, not once per row: a first sync may hold thousands of rows
       await this.db.execute(
-        `UPDATE ${table} SET dirty = 0 WHERE EXISTS (
-           SELECT 1 FROM json_each(?1)
-           WHERE json_extract(value, '$.uid') = ${table}.uid
-             AND json_extract(value, '$.dirty') = ${table}.dirty
+        `UPDATE ${table} SET dirty = 0 WHERE (uid, dirty) IN (
+           SELECT json_extract(value, '$.uid'), json_extract(value, '$.dirty') FROM json_each(?1)
          );`,
-        [JSON.stringify(versions[table])],
+        [JSON.stringify(sent)],
       );
     }
     await this.applyRows(response);
@@ -228,12 +231,15 @@ export class LocalSync {
     return (await this.isUnused()) ? "keep_account" : "ask";
   }
 
-  /** @param remoteBoards - uids of the boards of the account, only used by "keep_device". */
+  /**
+   * @param remoteUids - For "keep_device", the boards of the account, to delete. For "merge", what
+   * was deleted on the account. Unused by the other choices.
+   */
   async link(
     serverUrl: string,
     account: Account,
     choice: LinkChoice,
-    remoteBoards: string[],
+    remoteUids: string[],
   ) {
     await this.unlink();
     if (choice === "keep_account") {
@@ -248,11 +254,21 @@ export class LocalSync {
         );
       }
     }
+    if (choice === "merge" && remoteUids.length > 0) {
+      // Same here, but the rest keeps its uids, not to appear twice
+      for (const table of TABLES) {
+        await this.db.execute(
+          `UPDATE ${table} SET uid = lower(hex(randomblob(16)))
+           WHERE uid IN (SELECT value FROM json_each(?1));`,
+          [JSON.stringify(remoteUids)],
+        );
+      }
+    }
     await this.markAllChanged();
-    if (choice === "keep_device" && remoteBoards.length > 0) {
+    if (choice === "keep_device" && remoteUids.length > 0) {
       await this.db.execute(
         "INSERT INTO sync_deletions (uid, kind) SELECT value, 'board' FROM json_each(?1);",
-        [JSON.stringify(remoteBoards)],
+        [JSON.stringify(remoteUids)],
       );
     }
     // Last: before this, the database is simply not linked

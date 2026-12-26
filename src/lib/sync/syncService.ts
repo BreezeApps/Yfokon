@@ -9,6 +9,7 @@ import {
 import { syncOnce } from "./engine";
 import { type LinkChoice } from "./localSync";
 import { login } from "./login";
+import { PROTOCOL } from "./protocol";
 import { Scheduler } from "./scheduler";
 
 /** What lets this device in. Kept in the app's configuration, never in the database file. */
@@ -24,7 +25,14 @@ export type SyncStatus =
   /** Waiting for the user to confirm the code in their browser. */
   | { state: "connecting"; code: string | null }
   /** Both the device and the account hold data. */
-  | { state: "choose"; email: string; serverUrl: string; failure: FailureReason | "backup" | null }
+  | {
+      state: "choose";
+      email: string;
+      serverUrl: string;
+      failure: FailureReason | "backup" | null;
+      /** The choice was made, and is being applied. */
+      busy: boolean;
+    }
   | {
       state: "linked";
       email: string;
@@ -39,14 +47,21 @@ export type SyncStatus =
 
 const FLUSH_TIMEOUT = 3_000;
 
+const NOTHING = {
+  protocol: PROTOCOL, epoch: "", boards: [], collections: [], tasks: [], deletions: [],
+};
+
 type Options = {
   data: DatabaseService;
   fetch: Fetch;
   loadLogin: () => Promise<SavedLogin | null>;
   saveLogin: (login: SavedLogin | null) => Promise<void>;
   openUrl: (url: string) => Promise<void>;
-  /** Copies the database, and returns the path of the copy. */
-  backup: () => Promise<string>;
+  /**
+   * Copies the database. Returns the path of the copy, empty when the user chose it, or `null` if
+   * they gave up.
+   */
+  backup: () => Promise<string | null>;
   /** Another device changed something. */
   onNews: () => void;
   /** Only for the tests. */
@@ -148,9 +163,9 @@ export class SyncService {
     if (!this.stopped) this.scheduler.start(this.visible);
   }
 
-  private askChoice(failure: FailureReason | "backup" | null) {
+  private askChoice(failure: FailureReason | "backup" | null, busy = false) {
     const { email, serverUrl } = this.saved!;
-    this.setStatus({ state: "choose", email, serverUrl, failure });
+    this.setStatus({ state: "choose", email, serverUrl, failure, busy });
   }
 
   private async setLogin(saved: SavedLogin | null) {
@@ -160,6 +175,7 @@ export class SyncService {
 
   /** Links this device through the browser. The status tells how it goes. */
   async connect(serverUrl: string, deviceName: string) {
+    if (this.connecting) return;
     const abort = new AbortController();
     this.connecting = abort;
     this.setStatus({ state: "connecting", code: null });
@@ -197,12 +213,14 @@ export class SyncService {
 
   /** The answer of the user when both sides hold data. */
   async choose(choice: Exclude<LinkChoice, "send">) {
-    if (!this.saved) return;
+    // Applied twice, the second copy would be made after the data is replaced
+    if (!this.saved || this.status.state !== "choose" || this.status.busy) return;
     const saved = this.saved;
+    this.askChoice(null, true);
     try {
       const api = this.api(saved);
       const account: Account = await api.me();
-      let backupPath: string;
+      let backupPath: string | null;
       try {
         backupPath = await this.options.backup();
       } catch (e) {
@@ -210,18 +228,18 @@ export class SyncService {
         this.askChoice("backup");
         return;
       }
-      const remote =
-        choice === "keep_device"
-          ? await api.sync({
-              protocol: 1, epoch: "", cursor: 0, boards: [], collections: [], tasks: [], deletions: [],
-            })
-          : null;
-      await this.local.link(
-        saved.serverUrl,
-        account,
-        choice,
-        remote?.boards.map(({ uid }) => uid) ?? [],
-      );
+      if (backupPath === null) {
+        this.askChoice(null);
+        return;
+      }
+      let uids: string[] = [];
+      if (choice === "keep_device") {
+        uids = (await api.sync({ ...NOTHING, cursor: 0 })).boards.map(({ uid }) => uid);
+      } else if (choice === "merge") {
+        // The server only tells the old deletions to a device that already synced: from 1, not 0
+        uids = (await api.sync({ ...NOTHING, cursor: 1 })).deletions.map(({ uid }) => uid);
+      }
+      await this.local.link(saved.serverUrl, account, choice, uids);
       this.setLinked(backupPath);
       this.options.onNews();
       await this.idle();
@@ -297,6 +315,7 @@ export class SyncService {
 
   /** Logs this device out. Its data stays. */
   async disconnect() {
+    if (this.status.state === "choose" && this.status.busy) return;
     this.scheduler.stop();
     await this.idle();
     if (this.saved) {

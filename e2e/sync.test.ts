@@ -3,6 +3,7 @@ import { DatabaseService } from "@/lib/db/dbClass";
 import { Api } from "@/lib/sync/api";
 import { syncOnce } from "@/lib/sync/engine";
 import { LocalSync } from "@/lib/sync/localSync";
+import { SyncService } from "@/lib/sync/syncService";
 import { TestDb } from "@/test/sqlite";
 import { RealServer } from "./server";
 
@@ -119,6 +120,56 @@ describe("devices and the real server", () => {
     await pc.sync();
     expect(await pc.view()).toEqual(await phone.view());
     expect((await pc.data.getAllTasks()).length).toBe(1);
+  });
+
+  test("keeping both sides keeps what was deleted elsewhere while logged out", async () => {
+    const list = await pc.addList();
+    await pc.addTask(list, "Pain");
+    await pc.sync();
+    await phone.sync();
+    const local = new LocalSync(phone.db);
+    await local.unlink();
+    const phoneList = (await phone.data.getAllCollections())[0].id;
+    await phone.addTask(phoneList, "Ecrite sans compte", 1);
+    await pc.data.removeCollection(list);
+    await pc.sync();
+
+    const service = new SyncService({
+      data: phone.data, fetch,
+      loadLogin: async () => ({
+        serverUrl: server.url, token: server.addToken(account), email: "", accountId: account,
+      }),
+      saveLogin: async () => {},
+      openUrl: async () => {},
+      backup: async () => "/copie",
+      onNews: () => {},
+    });
+    await service.start(true);
+    expect(service.status.state).toBe("choose");
+    await service.choose("merge");
+    expect(service.status).toMatchObject({ state: "linked", failure: null });
+    service.stop();
+    await pc.sync();
+    const expected = [["Maison", null, [["Courses", null,
+      [["Pain", "pending", null], ["Ecrite sans compte", "pending", null]]]]]];
+    expect(await phone.view()).toEqual(expected);
+    expect(await pc.view()).toEqual(expected);
+  });
+
+  test("a deletion learnt again after a restore survives a crash", async () => {
+    const list = await pc.addList();
+    await pc.sync();
+    await phone.sync();
+    await pc.data.removeCollection(list);
+    await pc.sync();
+    server.renewEpoch();
+    phone.db.beforeExecute = (query) => {
+      if (query.startsWith("DELETE FROM collections")) throw new Error("killed");
+    };
+    await expect(phone.sync()).rejects.toThrow("killed");
+    phone.db.beforeExecute = null;
+    await phone.sync();
+    expect(await phone.view()).toEqual([["Maison", null, []]]);
   });
 
   test("a clock one hour ahead does not block the other device", async () => {

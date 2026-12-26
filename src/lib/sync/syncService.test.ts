@@ -212,4 +212,50 @@ describe("SyncService", () => {
     expect(await names()).toEqual(["Distant"]);
     service.stop();
   });
+
+  test("a second click changes nothing while a choice is applied", async () => {
+    await useReal();
+    await service.start(true);
+    await service.connect(URL_, "PC");
+    const first = service.choose("keep_account");
+    expect(service.status).toMatchObject({ state: "choose", busy: true });
+    await Promise.all([first, service.choose("keep_account"), service.disconnect()]);
+    expect(backups).toBe(1);
+    expect(service.status).toMatchObject({ state: "linked", backupPath: "/sauvegarde.yfdb" });
+    service.stop();
+  });
+
+  test("a failed choice can be made again", async () => {
+    await useReal();
+    await service.start(true);
+    await service.connect(URL_, "PC");
+    status = 500;
+    await service.choose("merge");
+    expect(service.status).toMatchObject({ state: "choose", busy: false, failure: "server" });
+    status = 200;
+    await service.choose("merge");
+    expect(service.status.state).toBe("linked");
+    service.stop();
+  });
+
+  test("connecting twice only logs in once", async () => {
+    const opened: string[] = [];
+    service["options"].openUrl = async (url) => { opened.push(url); };
+    await service.start(true);
+    await Promise.all([service.connect(URL_, "PC"), service.connect(URL_, "PC")]);
+    expect(opened.length).toBe(1);
+    service.stop();
+  });
+
+  test("giving up the copy gives up the choice", async () => {
+    await useReal();
+    await service.start(true);
+    await service.connect(URL_, "PC");
+    service["options"].backup = async () => null;
+    await service.choose("keep_account");
+    expect(service.status).toMatchObject({ state: "choose", busy: false, failure: null });
+    expect((await names()).length).toBe(3);
+    expect(requests).toEqual([]);
+    service.stop();
+  });
 });
