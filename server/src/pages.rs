@@ -12,13 +12,13 @@ pub struct Text {
 
 impl Text {
     pub fn pick(&self, headers: &HeaderMap) -> &'static str {
-        if is_french(headers) { self.fr } else { self.en }
+        let language = headers.get(header::ACCEPT_LANGUAGE).and_then(|value| value.to_str().ok());
+        if language.is_some_and(|value| value.to_lowercase().starts_with("fr")) {
+            self.fr
+        } else {
+            self.en
+        }
     }
-}
-
-pub fn is_french(headers: &HeaderMap) -> bool {
-    let language = headers.get(header::ACCEPT_LANGUAGE).and_then(|value| value.to_str().ok());
-    language.is_some_and(|value| value.to_lowercase().starts_with("fr"))
 }
 
 pub fn escape(text: &str) -> String {

@@ -1,4 +1,5 @@
 //! The administration page: people, storage and useless statistics. It never shows what tasks say.
+//! Only in French, whatever the browser asks for.
 
 use std::sync::Arc;
 
@@ -15,7 +16,7 @@ use crate::{
     AppState,
     error::ApiError,
     maintenance, now_ms,
-    pages::{self, Text, escape},
+    pages::{self, escape},
     random_token,
     session::Credential,
 };
@@ -25,9 +26,7 @@ const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
 /// Asking for it in a handler keeps everybody else out.
-pub struct Admin {
-    lang: Lang,
-}
+pub struct Admin;
 
 impl FromRequestParts<Arc<AppState>> for Admin {
     type Rejection = Response;
@@ -36,76 +35,59 @@ impl FromRequestParts<Arc<AppState>> for Admin {
         parts: &mut Parts,
         state: &Arc<AppState>,
     ) -> Result<Self, Response> {
-        let refused = Text {
-            fr: "Cette page est réservée à l'administrateur du serveur.",
-            en: "This page is only for the administrator of the server.",
-        };
         match Credential::from_request_parts(parts, state).await {
             // The token of a stolen device must not give the whole server
             Ok(credential)
                 if credential.is_session && state.config.is_admin(&credential.email) =>
             {
-                Ok(Self { lang: Lang { french: pages::is_french(&parts.headers) } })
+                Ok(Self)
             }
             Err(error) if error.0 == StatusCode::UNAUTHORIZED => {
                 Err(Redirect::to("/auth/login?admin=1").into_response())
             }
             Err(error) if error.0 != StatusCode::FORBIDDEN => Err(error.into_response()),
-            _ => Err(pages::message(StatusCode::FORBIDDEN, &parts.headers, refused)),
+            _ => Err(pages::page(
+                StatusCode::FORBIDDEN,
+                "<p>Cette page est réservée à l'administrateur du serveur.</p>",
+            )),
         }
     }
 }
 
-#[derive(Clone, Copy)]
-struct Lang {
-    french: bool,
+fn size(bytes: i64) -> String {
+    let units = ["o", "Ko", "Mo", "Go"];
+    let (mut value, mut unit) = (bytes as f64, 0);
+    while value >= 1024.0 && unit < units.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    let digits = usize::from(unit > 0 && value < 10.0);
+    format!("{} {}", format!("{value:.digits$}").replace('.', ","), units[unit])
 }
 
-impl Lang {
-    fn t<'a>(self, fr: &'a str, en: &'a str) -> &'a str {
-        if self.french { fr } else { en }
+fn ago(at: Option<i64>) -> String {
+    let Some(at) = at else {
+        return "aucun appareil connecté".into();
+    };
+    let elapsed = now_ms() - at;
+    match elapsed {
+        ..MINUTE => "à l'instant".into(),
+        MINUTE..HOUR => format!("il y a {} min", elapsed / MINUTE),
+        HOUR..DAY => format!("il y a {} h", elapsed / HOUR),
+        _ => format!("il y a {} j", elapsed / DAY),
     }
+}
 
-    fn size(self, bytes: i64) -> String {
-        let units = if self.french { ["o", "Ko", "Mo", "Go"] } else { ["B", "KB", "MB", "GB"] };
-        let (mut value, mut unit) = (bytes as f64, 0);
-        while value >= 1024.0 && unit < units.len() - 1 {
-            value /= 1024.0;
-            unit += 1;
-        }
-        let digits = usize::from(unit > 0 && value < 10.0);
-        let number = format!("{value:.digits$}");
-        let number = if self.french { number.replace('.', ",") } else { number };
-        format!("{number} {}", units[unit])
-    }
+fn count_tasks(count: i64) -> String {
+    format!("{count} tâche{}", if count > 1 { "s" } else { "" })
+}
 
-    fn ago(self, at: Option<i64>) -> String {
-        let Some(at) = at else {
-            return self.t("aucun appareil connecté", "no connected device").into();
-        };
-        let elapsed = now_ms() - at;
-        let (count, fr, en) = match elapsed {
-            ..MINUTE => return self.t("à l'instant", "just now").into(),
-            MINUTE..HOUR => (elapsed / MINUTE, "min", "min"),
-            HOUR..DAY => (elapsed / HOUR, "h", "h"),
-            _ => (elapsed / DAY, "j", "d"),
-        };
-        if self.french { format!("il y a {count} {fr}") } else { format!("{count} {en} ago") }
-    }
+fn problem(status: StatusCode, text: &str) -> Response {
+    pages::page(status, &format!(r#"<p>{text}</p><p><a href="/admin">Retour</a></p>"#))
+}
 
-    fn tasks(self, count: i64) -> String {
-        let plural = if count > 1 { "s" } else { "" };
-        format!("{count} {}{plural}", self.t("tâche", "task"))
-    }
-
-    fn problem(self, status: StatusCode, fr: &str, en: &str) -> Response {
-        let (text, back) = (self.t(fr, en), self.t("Retour", "Back"));
-        pages::page(status, &format!(r#"<p>{text}</p><p><a href="/admin">{back}</a></p>"#))
-    }
-
-    fn unknown(self) -> Response {
-        self.problem(StatusCode::NOT_FOUND, "Introuvable : déjà supprimé ?", "Not found: already deleted?")
-    }
+fn unknown() -> Response {
+    problem(StatusCode::NOT_FOUND, "Introuvable : déjà supprimé ?")
 }
 
 struct Person {
@@ -136,20 +118,19 @@ fn person(row: &rusqlite::Row) -> rusqlite::Result<Person> {
     })
 }
 
-pub async fn home(admin: Admin, State(state): State<Arc<AppState>>) -> Result<Response, ApiError> {
-    let lang = admin.lang;
+pub async fn home(_: Admin, State(state): State<Arc<AppState>>) -> Result<Response, ApiError> {
     let db = state.db();
     let body = format!(
         "<main class=\"wide\"><p>{}</p>{}{}{}</main>",
-        lang.t("Administration du serveur", "Server administration"),
-        people(&db, &state, lang)?,
-        storage(&db, lang)?,
-        statistics(&db, lang)?,
+        "Administration du serveur",
+        people(&db, &state)?,
+        storage(&db)?,
+        statistics(&db)?,
     );
     Ok(pages::page(StatusCode::OK, &body))
 }
 
-fn people(db: &Connection, state: &AppState, lang: Lang) -> rusqlite::Result<String> {
+fn people(db: &Connection, state: &AppState) -> rusqlite::Result<String> {
     let people: Vec<Person> = db
         .prepare(&format!("{PEOPLE} ORDER BY email, id"))?
         .query_map([], person)?
@@ -162,13 +143,13 @@ fn people(db: &Connection, state: &AppState, lang: Lang) -> rusqlite::Result<Str
     let mut items = String::new();
     for person in &people {
         let details =
-            [lang.ago(person.last_used_at), lang.tasks(person.tasks), lang.size(person.size)];
+            [ago(person.last_used_at), count_tasks(person.tasks), size(person.size)];
         let manage = format!(
             r#"<a href="/admin/accounts/{}">{}</a>"#,
             person.id,
-            lang.t("Gérer", "Manage")
+            "Gérer"
         );
-        items += &item(state, &allowed, lang, &person.email, &details.join(" · "), &manage);
+        items += &item(state, &allowed, &person.email, &details.join(" · "), &manage);
     }
     // Those who have never logged in
     let mut waiting: Vec<&String> = (state.config.admin_emails.iter())
@@ -178,7 +159,7 @@ fn people(db: &Connection, state: &AppState, lang: Lang) -> rusqlite::Result<Str
     waiting.sort();
     waiting.dedup();
     for email in waiting {
-        items += &item(state, &allowed, lang, email, lang.t("jamais connecté", "never logged in"), "");
+        items += &item(state, &allowed, email, "jamais connecté", "");
     }
     Ok(format!(
         r#"<h2>{title}</h2><ul>{items}</ul>
@@ -186,16 +167,15 @@ fn people(db: &Connection, state: &AppState, lang: Lang) -> rusqlite::Result<Str
 <input type="email" name="email" required aria-label="{label}" placeholder="{label}">
 <button>{allow}</button>
 </form>"#,
-        title = lang.t("Personnes", "People"),
-        label = lang.t("Adresse e-mail", "Email address"),
-        allow = lang.t("Autoriser", "Allow"),
+        title = "Personnes",
+        label = "Adresse e-mail",
+        allow = "Autoriser",
     ))
 }
 
 fn item(
     state: &AppState,
     allowed: &[String],
-    lang: Lang,
     email: &str,
     details: &str,
     manage: &str,
@@ -207,13 +187,13 @@ fn item(
         )
     };
     let (note, button) = if state.config.is_admin(email) {
-        (lang.t(" (admin)", " (admin)"), String::new())
+        (" (admin)", String::new())
     } else if allowed.contains(&email.to_lowercase()) {
-        ("", button("disallow", "quiet", lang.t("Retirer l'accès", "Remove access")))
+        ("", button("disallow", "quiet", "Retirer l'accès"))
     } else {
         (
-            lang.t(" (accès retiré)", " (access removed)"),
-            button("allow", "quiet", lang.t("Autoriser", "Allow")),
+            " (accès retiré)",
+            button("allow", "quiet", "Autoriser"),
         )
     };
     format!(
@@ -222,7 +202,7 @@ fn item(
     )
 }
 
-fn storage(db: &Connection, lang: Lang) -> rusqlite::Result<String> {
+fn storage(db: &Connection) -> rusqlite::Result<String> {
     let pragma =
         |name: &str| db.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
     let page = pragma("page_size")?;
@@ -234,22 +214,19 @@ fn storage(db: &Connection, lang: Lang) -> rusqlite::Result<String> {
 <form method="post" action="/admin/backup"><button class="quiet">{backup}</button></form>
 </div>
 <small>{warning}</small>"#,
-        title = lang.t("Stockage", "Storage"),
-        base = lang.t("Base de données", "Database"),
-        size = lang.size(pragma("page_count")? * page),
-        free = lang.t("Récupérable", "Can be freed"),
-        free_size = lang.size(pragma("freelist_count")? * page),
-        compact = lang.t("Compacter", "Compact"),
-        backup = lang.t("Télécharger une sauvegarde", "Download a backup"),
-        warning = lang.t(
-            "La sauvegarde contient les tâches de tout le monde, sans chiffrement.",
-            "The backup contains everybody's tasks, without encryption."
-        ),
+        title = "Stockage",
+        base = "Base de données",
+        size = size(pragma("page_count")? * page),
+        free = "Récupérable",
+        free_size = size(pragma("freelist_count")? * page),
+        compact = "Compacter",
+        backup = "Télécharger une sauvegarde",
+        warning = "La sauvegarde contient les tâches de tout le monde, sans chiffrement.",
     ))
 }
 
-fn statistics(db: &Connection, lang: Lang) -> rusqlite::Result<String> {
-    let title = lang.t("Statistiques inutiles", "Useless statistics");
+fn statistics(db: &Connection) -> rusqlite::Result<String> {
+    let title = "Statistiques inutiles";
     let (total, done, oldest, longest): (i64, i64, Option<i64>, Option<i64>) = db.query_row(
         "SELECT count(*), count(*) FILTER (WHERE status = 'done'),
            min(created_at) FILTER (WHERE status = 'pending' AND created_at > 0),
@@ -259,7 +236,7 @@ fn statistics(db: &Connection, lang: Lang) -> rusqlite::Result<String> {
         |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
     )?;
     if total == 0 {
-        let empty = lang.t("Pas encore de tâche.", "No task yet.");
+        let empty = "Pas encore de tâche.";
         return Ok(format!("<h2>{title}</h2><p>{empty}</p>"));
     }
     // When tasks are the most often done: the hour, or the day of the week
@@ -275,30 +252,26 @@ fn statistics(db: &Connection, lang: Lang) -> rusqlite::Result<String> {
     };
     let percent = done * 100 / total;
     let mut lines = vec![(
-        lang.t("Tâches terminées", "Tasks done"),
-        if lang.french { format!("{done} ({percent} %)") } else { format!("{done} ({percent}%)") },
+        "Tâches terminées",
+        format!("{done} ({percent} %)"),
     )];
     if let (Some(hour), Some(day)) = (favorite("%H")?, favorite("%w")?) {
-        let days = if lang.french {
-            ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
-        } else {
-            ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-        };
-        let hour = if lang.french { format!("{hour} h") } else { format!("{hour}:00") };
-        lines.push((lang.t("Heure de pointe", "Peak hour"), hour));
-        lines.push((lang.t("Jour le plus productif", "Most productive day"), days[usize::from(day)].into()));
+        let days =
+            ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+        lines.push(("Heure de pointe", format!("{hour} h")));
+        lines.push(("Jour le plus productif", days[usize::from(day)].into()));
     }
     if let Some(oldest) = oldest {
         let days = (now_ms() - oldest).max(0) / DAY;
         let plural = if days == 1 { "" } else { "s" };
         lines.push((
-            lang.t("Plus vieille tâche en attente", "Oldest pending task"),
-            format!("{days} {}{plural}", lang.t("jour", "day")),
+            "Plus vieille tâche en attente",
+            format!("{days} {}{plural}", "jour"),
         ));
     }
     lines.push((
-        lang.t("Titre le plus long", "Longest title"),
-        format!("{} {}", longest.unwrap_or(0), lang.t("caractères", "characters")),
+        "Titre le plus long",
+        format!("{} {}", longest.unwrap_or(0), "caractères"),
     ));
     let lines: String =
         lines.iter().map(|(name, value)| format!("<dt>{name}</dt><dd>{value}</dd>")).collect();
@@ -311,7 +284,7 @@ pub struct Email {
 }
 
 pub async fn allow(
-    admin: Admin,
+    _: Admin,
     State(state): State<Arc<AppState>>,
     Form(form): Form<Email>,
 ) -> Result<Response, ApiError> {
@@ -322,11 +295,7 @@ pub async fn allow(
             !name.is_empty() && !domain.is_empty() && !domain.contains('@')
         });
     if !is_valid {
-        return Ok(admin.lang.problem(
-            StatusCode::BAD_REQUEST,
-            "Cette adresse e-mail n'est pas valable.",
-            "This email address is not valid.",
-        ));
+        return Ok(problem(StatusCode::BAD_REQUEST, "Cette adresse e-mail n'est pas valable."));
     }
     if !state.config.is_admin(&email) {
         state.db().execute(
@@ -349,15 +318,14 @@ pub async fn disallow(
 }
 
 pub async fn account(
-    admin: Admin,
+    _: Admin,
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Response, ApiError> {
-    let lang = admin.lang;
     let db = state.db();
     let found = db.query_row(&format!("{PEOPLE} WHERE id = ?1"), [&id], person).optional()?;
     let Some(person) = found else {
-        return Ok(lang.unknown());
+        return Ok(unknown());
     };
     let devices: String = db
         .prepare(
@@ -368,20 +336,20 @@ pub async fn account(
         .query_map(params![id, now_ms()], |row| {
             let kind: String = row.get(1)?;
             let name: String = row.get(2)?;
-            let name = if kind == "session" { lang.t("Navigateur", "Browser") } else { &name };
+            let name = if kind == "session" { "Navigateur" } else { &name };
             Ok(format!(
                 r#"<li><div><strong>{name}</strong><br><small>{used}</small></div>
 <form method="post" action="/admin/accounts/{account}/revoke"><input type="hidden" name="id" value="{id}"><button class="quiet">{revoke}</button></form></li>"#,
                 name = escape(name),
-                used = lang.ago(Some(row.get(3)?)),
+                used = ago(Some(row.get(3)?)),
                 account = person.id,
                 id = row.get::<_, String>(0)?,
-                revoke = lang.t("Déconnecter", "Disconnect"),
+                revoke = "Déconnecter",
             ))
         })?
         .collect::<Result<_, _>>()?;
     let devices = if devices.is_empty() {
-        format!("<p>{}</p>", lang.ago(None))
+        format!("<p>{}</p>", ago(None))
     } else {
         format!("<ul>{devices}</ul>")
     };
@@ -395,19 +363,16 @@ pub async fn account(
 <p><label><input type="checkbox" name="confirm" value="yes" required> {confirm}</label></p>
 <button class="danger">{delete}</button>
 </form></main>"#,
-        back = lang.t("← Administration", "← Administration"),
+        back = "← Administration",
         email = escape(&person.email),
-        tasks = lang.tasks(person.tasks),
-        size = lang.size(person.size),
-        devices_title = lang.t("Appareils et navigateurs", "Devices and browsers"),
-        delete_title = lang.t("Supprimer le compte", "Delete the account"),
-        explanation = lang.t(
-            "Toutes ses tâches sont effacées du serveur et ses appareils sont déconnectés. Les tâches déjà présentes sur ses appareils y restent. Si son adresse est toujours autorisée, cette personne peut se reconnecter avec un compte vide.",
-            "All their tasks are erased from the server and their devices are disconnected. Tasks already on their devices stay there. If their address is still allowed, they can log in again with an empty account."
-        ),
+        tasks = count_tasks(person.tasks),
+        size = size(person.size),
+        devices_title = "Appareils et navigateurs",
+        delete_title = "Supprimer le compte",
+        explanation = "Toutes ses tâches sont effacées du serveur et ses appareils sont déconnectés. Les tâches déjà présentes sur ses appareils y restent. Si son adresse est toujours autorisée, cette personne peut se reconnecter avec un compte vide.",
         id = person.id,
-        confirm = lang.t("Je confirme, c'est définitif", "I confirm, this is final"),
-        delete = lang.t("Supprimer le compte", "Delete the account"),
+        confirm = "Je confirme, c'est définitif",
+        delete = "Supprimer le compte",
     );
     Ok(pages::page(StatusCode::OK, &body))
 }
@@ -418,7 +383,7 @@ pub struct CredentialId {
 }
 
 pub async fn revoke(
-    admin: Admin,
+    _: Admin,
     State(state): State<Arc<AppState>>,
     Path(account): Path<String>,
     Form(form): Form<CredentialId>,
@@ -427,7 +392,7 @@ pub async fn revoke(
         .db()
         .execute("DELETE FROM credentials WHERE id = ?1 AND account_id = ?2", [&form.id, &account])?;
     if deleted == 0 {
-        return Ok(admin.lang.unknown());
+        return Ok(unknown());
     }
     Ok(Redirect::to(&format!("/admin/accounts/{account}")).into_response())
 }
@@ -438,21 +403,17 @@ pub struct Confirmation {
 }
 
 pub async fn delete(
-    admin: Admin,
+    _: Admin,
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Form(form): Form<Confirmation>,
 ) -> Result<Response, ApiError> {
     if form.confirm.as_deref() != Some("yes") {
-        return Ok(admin.lang.problem(
-            StatusCode::BAD_REQUEST,
-            "Cochez la case pour confirmer la suppression.",
-            "Tick the box to confirm the deletion.",
-        ));
+        return Ok(problem(StatusCode::BAD_REQUEST, "Cochez la case pour confirmer la suppression."));
     }
     // Everything else goes with the account
     if state.db().execute("DELETE FROM accounts WHERE id = ?1", [&id])? == 0 {
-        return Ok(admin.lang.unknown());
+        return Ok(unknown());
     }
     Ok(Redirect::to("/admin").into_response())
 }

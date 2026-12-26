@@ -60,6 +60,18 @@ async fn an_administrator_comes_back_to_the_page_after_the_login() {
 }
 
 #[tokio::test]
+async fn the_page_is_in_french_whatever_the_browser_asks() {
+    let (server, admin) = start().await;
+    for (cookie, expected) in
+        [(admin, "Statistiques inutiles"), (server.login(EMAIL).await, "réservée à l'administrateur")]
+    {
+        let page = server.client.get(format!("{}/admin", server.url)).header(header::COOKIE, cookie)
+            .header(header::ACCEPT_LANGUAGE, "en-US,en").send().await.unwrap().text().await.unwrap();
+        assert!(page.contains(expected), "{page}");
+    }
+}
+
+#[tokio::test]
 async fn others_are_refused_everywhere() {
     let (server, admin) = start().await;
     let user = server.login(EMAIL).await;
@@ -225,7 +237,7 @@ fn date(format: &str, at: i64) -> String {
 async fn useless_statistics_are_exact() {
     let (server, admin) = start().await;
     let empty = html(&server, &admin, "/admin").await;
-    assert!(empty.contains("No task yet"), "{empty}");
+    assert!(empty.contains("Pas encore de tâche"), "{empty}");
 
     let day = 24 * 3600 * 1000;
     let peak = 1_700_000_000_000;
@@ -238,13 +250,12 @@ async fn useless_statistics_are_exact() {
     ])).await;
     let page = html(&server, &admin, "/admin").await;
     let hour: u32 = date("+%H", peak).parse().unwrap();
-    for expected in ["3 (75%)".to_string(), format!("{hour}:00"), date("+%A", peak),
-                     "214 days".into(), "37 characters".into()] {
+    let days = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+    let day_name = days[date("+%w", peak).parse::<usize>().unwrap()].to_string();
+    for expected in ["3 (75 %)".to_string(), format!("<dd>{hour} h</dd>"), day_name,
+                     "214 jours".into(), "37 caractères".into()] {
         assert!(page.contains(&expected), "{expected} is missing: {page}");
     }
-    let french = server.client.get(format!("{}/admin", server.url)).header(header::COOKIE, &admin)
-        .header(header::ACCEPT_LANGUAGE, "fr-FR").send().await.unwrap().text().await.unwrap();
-    assert!(french.contains("3 (75 %)") && french.contains("214 jours"), "{french}");
 }
 
 /// Makes the database look like the one of the first version.
