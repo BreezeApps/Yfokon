@@ -12,6 +12,8 @@ afterAll(() => server?.stop());
 
 class Device {
   online = true;
+  /** Called once the server has answered, before the answer is applied. */
+  during: (() => Promise<void>) | null = null;
   constructor(readonly db: TestDb, readonly data: DatabaseService, private api: Api) {}
 
   static async create(account: string): Promise<Device> {
@@ -24,9 +26,11 @@ class Device {
   }
 
   sync() {
-    return syncOnce(new LocalSync(this.db), (request) => {
+    return syncOnce(new LocalSync(this.db), async (request) => {
       if (!this.online) throw new Error("offline");
-      return this.api.sync(request);
+      const response = await this.api.sync(request);
+      await this.during?.();
+      return response;
     });
   }
 
@@ -143,7 +147,11 @@ describe("devices and the real server", () => {
   });
 
   test("devices always end up with the same data, whatever happens", async () => {
+    // Every change gets its own date, in the past so that the server never corrects it
+    let clock = Date.now() - 10_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => ++clock);
     // Reproducible: the seed is in the name of a failure
+    let checked = 0;
     for (let seed = 1; seed <= 25; seed++) {
       let state = seed;
       const random = (max: number) => {
@@ -154,35 +162,73 @@ describe("devices and the real server", () => {
       const id = `random-${seed}`;
       server.addAccount(id);
       const devices = await Promise.all([1, 2, 3].map(() => Device.create(id)));
-      await devices[0].addTask(await devices[0].addList(), "Depart");
+      const list = await devices[0].addList();
+      for (let i = 0; i < 6; i++) await devices[0].addTask(list, `Depart ${i}`, i);
 
-      for (let step = 0; step < 60; step++) {
-        const device = pick(devices);
+      // Last value the user gave to each task, and the tasks they deleted
+      const names = new Map<string, string | null>();
+      const statuses = new Map<string, string>();
+      const removed = new Set<string>();
+      const change = async (device: Device, step: string) => {
         const { data } = device;
         const boards = await data.getAllBoards();
         const lists = await data.getAllCollections();
         const tasks = await data.getAllTasks();
-        const action = random(12);
-        if (action <= 3) await device.sync();
-        else if (action === 4) await data.createBoard({ id: 0, name: `B${step}`, color: null });
-        else if (action === 5 && boards.length) {
+        // Mostly changes on existing tasks: that is where devices contradict each other
+        const action = pick([0, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 7]);
+        if (action === 0) await data.createBoard({ id: 0, name: `B${step}`, color: null });
+        else if (action === 1 && boards.length) {
           await data.createCollection({ id: 0, board_id: pick(boards).id, names: `L${step}`, color: null });
-        } else if (action === 6 && lists.length) await device.addTask(pick(lists).id, `T${step}`, random(5));
-        else if (action === 7 && tasks.length) await data.updateTask({ ...pick(tasks), names: `R${step}` });
-        else if (action === 8 && tasks.length) await data.setTaskStatus(pick(tasks).id, pick(["done", "pending"]));
-        else if (action === 9 && tasks.length) {
+        } else if (action === 2 && lists.length) await device.addTask(pick(lists).id, `T${step}`, random(5));
+        else if (action === 3 && tasks.length) {
+          const task: any = pick(tasks);
+          await data.updateTask({ ...task, names: `R${step}` });
+          names.set(task.uid, `R${step}`);
+        }
+        else if (action === 4 && tasks.length) {
+          const task: any = pick(tasks);
+          const status = task.status === "done" ? "pending" : "done";
+          await data.setTaskStatus(task.id, status);
+          statuses.set(task.uid, status);
+        }
+        else if (action === 5 && tasks.length) {
           await data.updateTasksOrder(pick(lists).id, [{ id: pick(tasks).id, task_order: random(5) }]);
-        } else if (action === 10 && tasks.length) await data.removeTask(pick(tasks).id);
-        else if (action === 11 && random(3) === 0) {
+        } else if (action === 6 && tasks.length) {
+          const task: any = pick(tasks);
+          await data.removeTask(task.id);
+          removed.add(task.uid);
+        }
+        else if (action === 7 && random(4) === 0) {
           if (random(2) && lists.length) await data.removeCollection(pick(lists).id);
           else if (boards.length) await data.removeBoard(pick(boards).id);
         }
+      };
+      for (let step = 0; step < 80; step++) {
+        const device = pick(devices);
+        if (random(3) > 0) await change(device, `${step}`);
+        else {
+          // Half of the time, the user keeps working during the exchange
+          device.during = random(2)
+            ? async () => { for (let i = 0; i < 3; i++) await change(device, `${step}-${i}`); }
+            : null;
+          await device.sync();
+          device.during = null;
+        }
       }
       for (let round = 0; round < 2; round++) for (const device of devices) await device.sync();
+      checked += (await devices[0].data.getAllTasks()).length;
       const views = await Promise.all(devices.map((device) => device.view()));
       expect(views[1], `seed ${seed}`).toEqual(views[0]);
       expect(views[2], `seed ${seed}`).toEqual(views[0]);
+      for (const task of (await devices[0].data.getAllTasks()) as any[]) {
+        const label = `seed ${seed}, task ${task.names}`;
+        expect(removed.has(task.uid), label).toBe(false);
+        if (names.has(task.uid)) expect(task.names, label).toBe(names.get(task.uid));
+        if (statuses.has(task.uid)) expect(task.status, label).toBe(statuses.get(task.uid));
+      }
       expect((await new LocalSync(devices[0].db).collectChanges()).changes.tasks).toEqual([]);
     }
+    // Otherwise the scenarios deleted nearly everything, and checked nearly nothing
+    expect(checked).toBeGreaterThan(100);
   });
 });
