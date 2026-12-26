@@ -9,6 +9,7 @@
     "generateDate": "node scripts/setBuildDate.js",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "cargo build --manifest-path server/Cargo.toml && vitest run --config vitest.e2e.config.ts",
     "tauri": "tauri"
   },
   "dependencies": {
