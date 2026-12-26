@@ -33,7 +33,7 @@
       "icons/icon.ico"
     ],
     "category": "Utility",
-    "licenseFile": "LICENSE",
+    "licenseFile": "../LICENSE",
     "shortDescription": "Gestionnaire de tâches moderne et rapide.",
     "longDescription": "Yfokon est une application open-source permettant de gérer facilement ses tâches avec une interface moderne et fluide.",
     "externalBin": [],
