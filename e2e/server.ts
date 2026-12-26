@@ -74,6 +74,11 @@ export class RealServer {
     return token;
   }
 
+  /** What restoring a backup does. */
+  renewEpoch() {
+    this.db((db) => db.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").run(randomBytes(8).toString("hex")));
+  }
+
   stop() {
     this.process.kill();
     rmSync(this.dir, { recursive: true });

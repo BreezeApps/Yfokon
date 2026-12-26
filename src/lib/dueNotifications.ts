@@ -7,7 +7,7 @@ import {
   sendNotification,
 } from "@tauri-apps/plugin-notification";
 import { t } from "i18next";
-import { type DataStore } from "./db/dataStore";
+import { type DatabaseService } from "./db/dbClass";
 import { getConfig, setConfig } from "./db/dbManager";
 import { getDate } from "./i18n";
 import { isMobile } from "./platform";
@@ -31,7 +31,7 @@ function describe(task: Task) {
   };
 }
 
-async function replaceScheduled(dbService: DataStore) {
+async function replaceScheduled(dbService: DatabaseService) {
   await cancelAll();
   if (!(await areNotificationsEnabled())) return;
 
@@ -67,14 +67,14 @@ async function replaceScheduled(dbService: DataStore) {
 let pendingSync: Promise<void> = Promise.resolve();
 
 /** Mobile: the system shows the notifications, even when the app is closed. */
-export function scheduleDueNotifications(dbService: DataStore) {
+export function scheduleDueNotifications(dbService: DatabaseService) {
   // One at a time: two overlapping runs would mix their cancellations and additions
   pendingSync = pendingSync
     .then(() => replaceScheduled(dbService))
     .catch((e) => console.error("Failed to schedule notifications:", e));
 }
 
-async function notifyDue(dbService: DataStore) {
+async function notifyDue(dbService: DatabaseService) {
   const now = new Date();
   const lastCheck = await getConfig("lastDueCheck");
   await setConfig("lastDueCheck", now.toISOString());
@@ -99,7 +99,7 @@ async function notifyDue(dbService: DataStore) {
  * came due while it was closed are notified when it starts.
  * @returns A function that stops watching.
  */
-export function watchDueTasks(dbService: DataStore): () => void {
+export function watchDueTasks(dbService: DatabaseService): () => void {
   let running = false;
   const check = async () => {
     if (running) return;

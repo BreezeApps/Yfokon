@@ -31,6 +31,4 @@ export interface DataStore {
   getTaskById(id: number): Promise<Task | null>;
   getTasksByCollection(collectionId: number): Promise<Task[]>;
   getTasksByBoard(boardId: number): Promise<Task[]>;
-  /** Unfinished tasks due after `from`, up to `to` when given, the soonest first. */
-  getTasksDue(from: Date, to: Date | null, limit?: number): Promise<Task[]>;
 }
