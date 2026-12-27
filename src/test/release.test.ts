@@ -24,7 +24,8 @@ test.each(["en-US", "fr-FR"])("the %s store listing is complete", (locale) => {
 // F-Droid only keeps our signature when it builds the same APK as GitHub
 test("GitHub and F-Droid build with the same tools", () => {
   const github = readFileSync(".github/actions/android-setup/action.yml", "utf8");
-  const fdroid = readFileSync("fdroid/fr.breezeapps.yfokon.yml", "utf8");
+  // F-Droid wraps the long lines
+  const fdroid = readFileSync("fdroid/fr.breezeapps.yfokon.yml", "utf8").replace(/\n {8}(?=\S)/g, " ");
   const tools = (text: string, pnpm: RegExp, ndk: RegExp) =>
     [pnpm, ndk, /rustup default ([\d.]+)/, /rustup target add (.+)/].map((tool) => tool.exec(text)?.[1]);
   const expected = tools(fdroid, /pnpm@([\d.]+)/, /ndk: ([\d.]+)/);
