@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { Api, type Fetch } from "@/lib/sync/api";
+import { Api, GuestApi, type Fetch } from "@/lib/sync/api";
 import { RemoteStore } from "@/platform/web/remoteStore";
 import { RealServer } from "./server";
 
@@ -118,6 +118,33 @@ describe("web data", () => {
     await web.setTaskStatus(task.id, "done");
     expect((await web.getTaskById(task.id))!.status).toBe("done");
     expect((await web.getAllBoards()).length).toBe(1);
+  });
+
+  test("a visitor with a public link only sees the shared tab", async () => {
+    const { board } = await fill();
+    await web.createBoard({ id: 0, name: "Privé", color: null });
+    const { uid } = (await web.getBoardById(board))!;
+    const owner = new Api(server.url, server.addToken(`web-${count - 1}`), fetch);
+    const { link } = await owner.setLink(uid!, "public", "edit");
+    const token = link!.url.split("#share=")[1];
+
+    const visitorFailures: string[] = [];
+    const visitor = new RemoteStore(new GuestApi(server.url, token, fetch), (reason) => visitorFailures.push(reason));
+    await visitor.refresh();
+    const [seen, ...others] = await visitor.getAllBoards();
+    expect([seen.name, others]).toEqual(["Maison", []]);
+    const [task] = await visitor.getTasksByBoard(seen.id);
+    await visitor.setTaskStatus(task.id, "done");
+    await web.refresh();
+    expect((await web.getTasksByBoard(board))[0].status).toBe("done");
+
+    // The link no longer allows changes: the page shows what the server kept
+    await owner.setLink(uid!, "public", "read");
+    await visitor.setTaskStatus(task.id, "pending");
+    expect((await visitor.getTaskById(task.id))!.status).toBe("done");
+    await owner.removeLink(uid!);
+    await expect(visitor.setTaskStatus(task.id, "pending")).rejects.toThrow();
+    expect(visitorFailures).toEqual(["expired"]);
   });
 
   test("tabs created in the same millisecond keep their order", async () => {

@@ -10,6 +10,7 @@ export function TaskComp({
   dbService,
   reload,
   task,
+  readOnly,
   contextMenuTask,
   editTask,
   tooltip,
@@ -17,6 +18,7 @@ export function TaskComp({
   dbService: DataStore;
   reload: () => void;
   task: Task;
+  readOnly: boolean;
   contextMenuTask: (e: React.MouseEvent, id: number) => void;
   editTask: (id: number) => void;
   tooltip: RefObject<TaskTooltipHandle | null>;
@@ -31,7 +33,7 @@ export function TaskComp({
       } flex w-full h-6 pointer-coarse:h-11 items-center rounded-md transition-all hover:bg-slate-300 dark:hover:bg-blue-600 dark:focus:bg-blue-400 focus:bg-slate-100 dark:active:bg-blue-400 active:bg-slate-100`}
       onContextMenu={(e) => {
         // On touch screens, a long press drags the task
-        if (isTouchEvent(e)) {
+        if (isTouchEvent(e) || readOnly) {
           e.preventDefault();
           return;
         }
@@ -53,6 +55,7 @@ export function TaskComp({
       <Checkbox
         className="pointer-coarse:size-6 pointer-coarse:mx-1.5"
         onClick={(e) => e.stopPropagation()}
+        disabled={readOnly}
         checked={task.status === "done"}
         onCheckedChange={async (checked) => {
           await dbService.setTaskStatus(
@@ -68,7 +71,7 @@ export function TaskComp({
       >
         {task.names}
       </span>
-      <MenuButton onOpen={(e) => contextMenuTask(e, task.id)} />
+      {!readOnly && <MenuButton onOpen={(e) => contextMenuTask(e, task.id)} />}
     </div>
   );
 }

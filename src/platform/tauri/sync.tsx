@@ -4,6 +4,7 @@ import { type DataStore } from "@/lib/db/dataStore";
 import { type DatabaseService } from "@/lib/db/dbClass";
 import { whenNotDragging } from "@/lib/dragging";
 import { createSyncService } from "./createSyncService";
+import type { Role, SharingActions } from "@/lib/sync/sharing";
 import { type SyncService, type SyncStatus } from "@/lib/sync/syncService";
 
 const OFF: SyncStatus = { state: "off", failure: null };
@@ -21,7 +22,14 @@ export async function flushSync() {
 export function useSync(
   data: DataStore,
   reload: () => void,
-): { settings: ReactNode; banner: (openSettings: () => void) => ReactNode } {
+): {
+  settings: ReactNode;
+  banner: (openSettings: () => void) => ReactNode;
+  /** `null` when nothing can be shared. */
+  sharing: SharingActions | null;
+  /** What a visitor may do. `null` for everyone else. */
+  guestRole: Role | null;
+} {
   const dbService = data as DatabaseService;
   const [service, setService] = useState<SyncService | null>(null);
 
@@ -49,5 +57,7 @@ export function useSync(
   return {
     settings: <SyncSettings service={service} status={status} />,
     banner: (openSettings) => <SyncBanner status={status} openSettings={openSettings} />,
+    sharing: status.state === "linked" ? (service?.sharing ?? null) : null,
+    guestRole: null,
   };
 }

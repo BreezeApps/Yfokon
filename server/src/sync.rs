@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, named_params, params};
 use serde::{Deserialize, Serialize};
 
-use crate::db;
+use crate::{db, sharing};
 
 pub const PROTOCOL: u32 = 1;
 
@@ -110,15 +110,11 @@ pub fn merge(
 
     let tx = conn.transaction()?;
     let epoch = db::epoch(&tx)?;
-    let rev: i64 = tx.query_row("SELECT rev FROM accounts WHERE id = ?1", [account], |row| {
-        row.get(0)
-    })?;
-    let same_history = request.epoch.is_empty() || request.epoch == epoch;
-    if !same_history || request.cursor > rev {
+    if must_reset(&tx, account, &request, &epoch)? {
         return Ok(reset(epoch));
     }
 
-    let mut merger = Merger { tx: &tx, account, rev: rev + 1, now, changed: false };
+    let mut merger = Merger::new(&tx, account, now)?;
     let mut parents_known = true;
     for board in &request.boards {
         merger.board(board)?;
@@ -142,11 +138,59 @@ pub fn merge(
         merger.delete(&deletion.kind, &deletion.uid)?;
     }
 
-    let cursor = if merger.changed { rev + 1 } else { rev };
-    tx.execute("UPDATE accounts SET rev = ?1 WHERE id = ?2", params![cursor, account])?;
-    let answer = changes_since(&tx, account, &request, epoch, cursor)?;
+    let merged = merger.save()?;
+    sharing::spread(&tx, account, &request, now)?;
+    let latest = rev_of(&tx, account)?;
+    let mut answer = changes_since(&tx, account, &request, None, epoch, latest)?;
+    if !request.deletions.is_empty() {
+        // What a reader deleted has just been restored. The device ignores it as long as it
+        // remembers its deletion: it must hear about it again next time
+        answer.cursor = merged;
+    }
     tx.commit()?;
     Ok(answer)
+}
+
+/// The same exchange for a visitor, who only sees one board of the account.
+pub fn merge_board(
+    conn: &mut Connection,
+    owner: &str,
+    board: &str,
+    can_edit: bool,
+    request: SyncRequest,
+    now: i64,
+) -> Result<SyncResponse, SyncError> {
+    if request.protocol != PROTOCOL {
+        return Err(SyncError::Protocol);
+    }
+    check(&request)?;
+    let tx = conn.transaction()?;
+    let epoch = db::epoch(&tx)?;
+    if must_reset(&tx, owner, &request, &epoch)? {
+        return Ok(reset(epoch));
+    }
+    if can_edit {
+        sharing::apply(&tx, owner, board, &request, now)?;
+        sharing::copy_to_members(&tx, owner, board)?;
+    }
+    let cursor = rev_of(&tx, owner)?;
+    let answer = changes_since(&tx, owner, &request, Some(board), epoch, cursor)?;
+    tx.commit()?;
+    Ok(answer)
+}
+
+fn rev_of(tx: &Transaction, account: &str) -> rusqlite::Result<i64> {
+    tx.query_row("SELECT rev FROM accounts WHERE id = ?1", [account], |row| row.get(0))
+}
+
+fn must_reset(
+    tx: &Transaction,
+    account: &str,
+    request: &SyncRequest,
+    epoch: &str,
+) -> rusqlite::Result<bool> {
+    let same_history = request.epoch.is_empty() || request.epoch == epoch;
+    Ok(!same_history || request.cursor > rev_of(tx, account)?)
 }
 
 fn reset(epoch: String) -> SyncResponse {
@@ -194,7 +238,7 @@ fn table_of(kind: &str) -> Option<&'static str> {
     }
 }
 
-struct Merger<'a> {
+pub(crate) struct Merger<'a> {
     tx: &'a Transaction<'a>,
     account: &'a str,
     /// Revision given to every row changed by this request.
@@ -203,8 +247,28 @@ struct Merger<'a> {
     changed: bool,
 }
 
-impl Merger<'_> {
-    fn board(&mut self, board: &Board) -> Result<(), SyncError> {
+impl<'a> Merger<'a> {
+    pub(crate) fn new(
+        tx: &'a Transaction<'a>,
+        account: &'a str,
+        now: i64,
+    ) -> rusqlite::Result<Self> {
+        Ok(Self { tx, account, rev: rev_of(tx, account)? + 1, now, changed: false })
+    }
+
+    /// Returns the revision of the account after the changes.
+    pub(crate) fn save(self) -> rusqlite::Result<i64> {
+        if !self.changed {
+            return Ok(self.rev - 1);
+        }
+        self.tx.execute(
+            "UPDATE accounts SET rev = ?1 WHERE id = ?2",
+            params![self.rev, self.account],
+        )?;
+        Ok(self.rev)
+    }
+
+    pub(crate) fn board(&mut self, board: &Board) -> Result<(), SyncError> {
         self.changed |= self.tx.prepare_cached(
             "INSERT INTO boards (account_id, uid, rev, name, color, created_at, content_at)
              VALUES (:account, :uid, :rev, :name, :color, min(:created_at, :now),
@@ -224,7 +288,7 @@ impl Merger<'_> {
     }
 
     /// Returns false when the board is unknown.
-    fn collection(&mut self, collection: &Collection) -> Result<bool, SyncError> {
+    pub(crate) fn collection(&mut self, collection: &Collection) -> Result<bool, SyncError> {
         let parent = self.state("boards", &collection.board_uid)?;
         if matches!(parent, Parent::Unknown) {
             return Ok(false);
@@ -253,7 +317,7 @@ impl Merger<'_> {
     }
 
     /// Returns false when the list is unknown.
-    fn task(&mut self, task: &Task) -> Result<bool, SyncError> {
+    pub(crate) fn task(&mut self, task: &Task) -> Result<bool, SyncError> {
         let parent = self.state("collections", &task.collection_uid)?;
         if matches!(parent, Parent::Unknown) {
             return Ok(false);
@@ -317,7 +381,7 @@ impl Merger<'_> {
     }
 
     /// Deletes an item and what it contains now, keeping markers without content.
-    fn delete(&mut self, kind: &str, uid: &str) -> Result<(), SyncError> {
+    pub(crate) fn delete(&mut self, kind: &str, uid: &str) -> Result<(), SyncError> {
         const BOARD: &str = "UPDATE boards SET deleted = 1, rev = ?3, name = '', color = NULL
              WHERE account_id = ?1 AND deleted = 0";
         const COLLECTION: &str = "UPDATE collections SET deleted = 1, rev = ?3, names = '', color = NULL
@@ -358,11 +422,12 @@ fn changes_since(
     tx: &Transaction,
     account: &str,
     request: &SyncRequest,
+    only: Option<&str>,
     epoch: String,
     cursor: i64,
 ) -> Result<SyncResponse, SyncError> {
     let since = request.cursor;
-    let boards = select(tx, "boards", account, since, request.boards.iter().map(|b| &b.uid), |row| {
+    let boards = select(tx, "boards", account, since, only, request.boards.iter().map(|b| &b.uid), |row| {
         Ok(Board {
             uid: row.get("uid")?,
             name: row.get("name")?,
@@ -372,7 +437,7 @@ fn changes_since(
         })
     })?;
     let sent = request.collections.iter().map(|c| &c.uid);
-    let collections = select(tx, "collections", account, since, sent, |row| {
+    let collections = select(tx, "collections", account, since, only, sent, |row| {
         Ok(Collection {
             uid: row.get("uid")?,
             board_uid: row.get("board_uid")?,
@@ -382,7 +447,7 @@ fn changes_since(
             content_at: row.get("content_at")?,
         })
     })?;
-    let tasks = select(tx, "tasks", account, since, request.tasks.iter().map(|t| &t.uid), |row| {
+    let tasks = select(tx, "tasks", account, since, only, request.tasks.iter().map(|t| &t.uid), |row| {
         Ok(Task {
             uid: row.get("uid")?,
             collection_uid: row.get("collection_uid")?,
@@ -419,12 +484,20 @@ fn select<'a, T>(
     table: &str,
     account: &str,
     since: i64,
+    only: Option<&str>,
     sent: impl Iterator<Item = &'a String>,
     read: impl Fn(&Row) -> rusqlite::Result<T>,
 ) -> Result<(Vec<T>, Vec<String>), SyncError> {
+    let in_board = match table {
+        "boards" => "uid = ?4",
+        "collections" => "board_uid = ?4",
+        _ => {
+            "collection_uid IN (SELECT uid FROM collections WHERE account_id = ?1 AND board_uid = ?4)"
+        }
+    };
     let sent = serde_json::Value::from(sent.cloned().collect::<Vec<_>>()).to_string();
-    let mut statement = tx.prepare(&format!("SELECT * FROM {table} WHERE {SELECTED}"))?;
-    let mut rows = statement.query(params![account, since, sent])?;
+    let mut statement = tx.prepare(&format!("SELECT * FROM {table} WHERE {SELECTED} AND (?4 IS NULL OR {in_board})"))?;
+    let mut rows = statement.query(params![account, since, sent, only])?;
     let (mut live, mut deleted) = (vec![], vec![]);
     while let Some(row) = rows.next()? {
         if row.get("deleted")? {

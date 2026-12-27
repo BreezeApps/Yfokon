@@ -1,0 +1,2 @@
+* Partagez un onglet avec une personne ou par un lien, en lecture ou en modification
+* Connexion au serveur plus simple : plus de code à comparer

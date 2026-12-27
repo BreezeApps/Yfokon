@@ -66,20 +66,33 @@ N'ajoutez pas une page de connexion du proxy devant Yfokon : les applis ne pourr
 ## 4. Relier les appareils
 
 - **Navigateur :** ouvrez l'adresse du serveur.
-- **PC et Android :** Réglages, Synchronisation, saisissez l'adresse, puis « Se connecter ». Vérifiez que le navigateur affiche le même code que l'appli.
+- **PC et Android :** Réglages, Synchronisation, saisissez l'adresse, puis « Se connecter ». Le navigateur s'ouvre pour la connexion, puis revient à l'appli. Sur téléphone, touchez « Ouvrir Yfokon » à la fin.
+
+Les applis à partir de la 1.0.9 demandent un serveur aussi récent : mettez d'abord le serveur à jour. Les applis plus anciennes affichent encore un code à comparer.
+
+## Partager un onglet
+
+Menu de l'onglet (clic droit, ou ⋮ sur téléphone), « Partager l'onglet ». Seul son propriétaire peut le partager, en lecture ou en modification :
+
+- **Avec une personne**, par son adresse e-mail. Elle doit être autorisée sur le serveur. L'onglet apparaît parmi les siens, au plus tard à sa première connexion.
+- **Avec un lien**, à ouvrir **avec un compte** du serveur ou **sans compte**. Sans compte, toute personne qui a le lien voit l'onglet, et le modifie si vous l'avez permis.
+
+Supprimer le lien le rend inutilisable, mais les personnes qui ont déjà ajouté l'onglet le gardent : retirez-les dans la liste. Une personne retirée ne reçoit plus rien, mais peut avoir copié ce qu'elle a vu.
+
+Supprimer un onglet qu'on a reçu, c'est seulement le quitter. Quand son propriétaire le supprime, ou que son compte est supprimé, il disparaît chez tout le monde.
 
 ## Administrer
 
 Connectez-vous avec une adresse de `ADMIN_EMAILS` et ouvrez `https://taches.exemple.fr/admin`. Vous pouvez y :
 
 - autoriser une personne ou retirer son accès, sans redémarrer ;
-- voir ses appareils, les déconnecter, ou supprimer son compte ;
+- voir ses appareils, les déconnecter, ou supprimer son compte, avec les onglets qu'elle partage ;
 - voir la taille de la base, la compacter et télécharger une sauvegarde ;
 - consulter des statistiques parfaitement inutiles.
 
 La page ne montre jamais le contenu des tâches, mais la sauvegarde les contient toutes. Les administrateurs se changent uniquement dans `compose.yml`.
 
-Avec `OIDC_TRUST_EMAIL=true`, vérifiez que personne ne peut choisir librement son adresse dans le SSO : il suffirait de prendre la vôtre pour devenir administrateur.
+Avec `OIDC_TRUST_EMAIL=true`, vérifiez que personne ne peut choisir son adresse dans le SSO : il suffirait de prendre la vôtre pour devenir administrateur.
 
 ## Sauvegarder et restaurer
 
@@ -91,7 +104,7 @@ docker compose cp yfokon:/data/sauvegarde.db .
 docker compose exec yfokon /yfokon-server restore /data/sauvegarde.db
 ```
 
-Ne copiez pas directement `yfokon-server.db` : la copie pourrait être incomplète. Après une restauration, les appareils renvoient ce qu'ils ont. Des éléments supprimés depuis la sauvegarde peuvent réapparaître. La liste des personnes autorisées depuis l'administration reste celle d'avant la restauration, sauf sur un serveur neuf.
+Ne copiez pas `yfokon-server.db` : la copie pourrait être incomplète. Après une restauration, les appareils renvoient ce qu'ils ont. Des éléments supprimés depuis la sauvegarde peuvent réapparaître. La liste des personnes autorisées depuis l'administration reste celle d'avant la restauration, sauf sur un serveur neuf.
 
 ## Retirer un accès
 

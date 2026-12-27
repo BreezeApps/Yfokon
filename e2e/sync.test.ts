@@ -3,6 +3,7 @@ import { DatabaseService } from "@/lib/db/dbClass";
 import { Api } from "@/lib/sync/api";
 import { syncOnce } from "@/lib/sync/engine";
 import { LocalSync } from "@/lib/sync/localSync";
+import type { Role } from "@/lib/sync/sharing";
 import { SyncService } from "@/lib/sync/syncService";
 import { TestDb } from "@/test/sqlite";
 import { RealServer } from "./server";
@@ -15,7 +16,7 @@ class Device {
   online = true;
   /** Called once the server has answered, before the answer is applied. */
   during: (() => Promise<void>) | null = null;
-  constructor(readonly db: TestDb, readonly data: DatabaseService, private api: Api) {}
+  constructor(readonly db: TestDb, readonly data: DatabaseService, readonly api: Api) {}
 
   static async create(account: string): Promise<Device> {
     const db = new TestDb();
@@ -141,6 +142,7 @@ describe("devices and the real server", () => {
       }),
       saveLogin: async () => {},
       openUrl: async () => {},
+      listen: async () => { throw new Error("not used"); },
       backup: async () => "/copie",
       onNews: () => {},
     });
@@ -195,6 +197,83 @@ describe("devices and the real server", () => {
     await pc.sync();
     await phone.sync();
     expect(await phone.view()).toEqual(await pc.view());
+  });
+
+  test("a shared tab follows its members, and a reader cannot change it", async () => {
+    const list = await pc.addList();
+    await pc.addTask(list, "Pain");
+    await pc.addTask(list, "Lait", 1);
+    await pc.sync();
+    const guest = `account-${count++}`;
+    server.addAccount(guest);
+    const friend = await Device.create(guest);
+    const uid = (await pc.data.getAllBoards())[0].uid!;
+    const link = async (role: Role) => (await pc.api.setLink(uid, "account", role)).link!;
+    await friend.api.joinShared((await link("read")).url.split("#share=")[1]);
+    await friend.sync();
+    expect(await friend.view()).toEqual(await pc.view());
+
+    // Offline changes of a reader, undone at the next syncs
+    const before = await pc.view();
+    await friend.data.updateTask({ ...(await friend.task("Pain")), names: "Pirate" });
+    await friend.data.removeTask((await friend.task("Lait")).id);
+    await friend.addTask((await friend.data.getAllCollections())[0].id, "Ajout", 5);
+    for (const device of [friend, friend, pc, phone]) await device.sync();
+    expect(await friend.view()).toEqual(before);
+    expect(await pc.view()).toEqual(before);
+
+    // The owner deletes the tab: it goes away everywhere
+    await pc.data.removeBoard((await pc.data.getAllBoards())[0].id);
+    for (const device of [pc, phone, friend]) await device.sync();
+    expect(await friend.view()).toEqual([]);
+  });
+
+  test("two accounts editing the same tab end up with the same data", async () => {
+    let clock = Date.now() - 10_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => ++clock);
+    for (let seed = 1; seed <= 10; seed++) {
+      let state = seed;
+      const random = (max: number) => {
+        state = (state * 1103515245 + 12345) % 2147483648;
+        return Math.floor((state / 2147483648) * max);
+      };
+      const accounts = [`owner-${seed}`, `editor-${seed}`];
+      accounts.forEach((id) => server.addAccount(id));
+      const owner = await Device.create(accounts[0]);
+      const list = await owner.addList();
+      for (let i = 0; i < 5; i++) await owner.addTask(list, `T${i}`, i);
+      await owner.sync();
+      const uid = (await owner.data.getAllBoards())[0].uid!;
+      const { link } = await owner.api.setLink(uid, "account", "edit");
+      const editor = await Device.create(accounts[1]);
+      await editor.api.joinShared(link!.url.split("#share=")[1]);
+      const devices = [owner, await Device.create(accounts[0]), editor, await Device.create(accounts[1])];
+      for (const device of devices) await device.sync();
+      for (let step = 0; step < 80; step++) {
+        const device = devices[random(4)];
+        const tasks = await device.data.getAllTasks();
+        const lists = await device.data.getAllCollections();
+        const board = (await device.data.getAllBoards())[0].id;
+        const action = random(8);
+        const task = tasks[random(tasks.length)];
+        const target = lists[random(lists.length)];
+        if (action < 3) await device.sync();
+        else if (action === 3 && target) await device.addTask(target.id, `N${step}`, random(5));
+        else if (action === 4 && task) await device.data.updateTask({ ...task, names: `R${step}` });
+        else if (action === 5 && task) await device.data.setTaskStatus(task.id, "done");
+        else if (action === 6 && task && target) {
+          await device.data.updateTasksOrder(target.id, [{ id: task.id, task_order: random(5) }]);
+        } else if (action === 7) {
+          if (random(3) === 0 && task) await device.data.removeTask(task.id);
+          else if (random(6) === 0 && target) await device.data.removeCollection(target.id);
+          else await device.data.createCollection({ id: 0, board_id: board, names: `L${step}`, color: null });
+        }
+      }
+      for (let round = 0; round < 3; round++) for (const device of devices) await device.sync();
+      const views = await Promise.all(devices.map((device) => device.view()));
+      for (const view of views) expect(view, `seed ${seed}`).toEqual(views[0]);
+    }
+    vi.mocked(Date.now).mockRestore();
   });
 
   test("devices always end up with the same data, whatever happens", async () => {

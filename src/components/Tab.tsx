@@ -6,6 +6,7 @@ import { MenuButton } from "./MenuButton";
 import { getTextColor } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { t } from "i18next";
+import { Users } from "lucide-react";
 import { Gears } from "@getpapillon/papicons"
 
 type props = {
@@ -25,6 +26,11 @@ type props = {
   reload: () => void;
   contextMenu: (e: React.MouseEvent, boardId: number) => void;
   setShowConfig: (show: boolean) => void;
+  isShared: (board: Board) => boolean;
+  /** For the open board. */
+  readOnly: boolean;
+  /** A visitor only has the board of their link. */
+  isGuest: boolean;
 };
 
 /**
@@ -40,6 +46,9 @@ export function Tabs({
   contextMenu,
   setShowConfig,
   reload,
+  isShared,
+  readOnly,
+  isGuest,
 }: props) {
   const handleCreateCollection = async (
     _type: "board" | "collection" | "task",
@@ -61,7 +70,7 @@ export function Tabs({
 
   return (
     <>
-      <div className="flex items-center justify-between w-full">
+      <div className="flex items-center justify-between w-full min-w-0">
         <div className="flex items-center flex-1 overflow-hidden">
           <div className="flex flex-1 overflow-x-auto">
             {allBoards.map((board, index) => (
@@ -104,15 +113,20 @@ export function Tabs({
                     fontSize: window.innerWidth < 768 ? "0.75rem" : "1rem",
                   }}
                 >
+                  {isShared(board) && (
+                    <Users className="mr-1.5 size-4 shrink-0" role="img" aria-label={t("Share_Shared")} />
+                  )}
                   <span className="truncate">{board.name}</span>
                   {currentBoard === board.id ? (
                     <>
-                    <ModalForm
-                      id="three-step"
-                      type="collection"
-                      onCreate={handleCreateCollection}
-                      classname="pl-6 pointer-coarse:pl-1"
-                    />
+                    {!readOnly && (
+                      <ModalForm
+                        id="three-step"
+                        type="collection"
+                        onCreate={handleCreateCollection}
+                        classname="pl-6 pointer-coarse:pl-1"
+                      />
+                    )}
                     <MenuButton onOpen={(e) => contextMenu(e, board.id)} />
                     </>
                   ) : (
@@ -120,11 +134,13 @@ export function Tabs({
                   )}
                 </div>
               ))}
-            <ModalForm
-              id="two-step"
-              type="board"
-              onCreate={handleCreateBoard}
-            />
+            {!isGuest && (
+              <ModalForm
+                id="two-step"
+                type="board"
+                onCreate={handleCreateBoard}
+              />
+            )}
           </div>
         </div>
       </div>

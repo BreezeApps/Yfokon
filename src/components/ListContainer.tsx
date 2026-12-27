@@ -19,6 +19,7 @@ import { type TaskTooltipHandle } from "./TaskTooltip";
 export const ListContainer = memo(function ListContainer({
   dbService,
   board,
+  readOnly,
   reloadKey,
   reload,
   contextMenuCollection,
@@ -28,6 +29,7 @@ export const ListContainer = memo(function ListContainer({
 }: {
   dbService: DataStore;
   board: Board | undefined;
+  readOnly: boolean;
   reloadKey: number;
   reload: () => void;
   contextMenuCollection: (e: React.MouseEvent, id: number) => void;
@@ -166,11 +168,13 @@ export const ListContainer = memo(function ListContainer({
                       <span className="pr-4 text-2xl min-w-0 break-words pointer-coarse:flex-1 pointer-coarse:text-left">
                         {collection?.names}
                       </span>
-                      <ModalForm
-                        type="task"
-                        collectionId={collection?.id.toString()}
-                        onCreate={handleCreateTask}
-                      />
+                      {!readOnly && (
+                        <ModalForm
+                          type="task"
+                          collectionId={collection?.id.toString()}
+                          onCreate={handleCreateTask}
+                        />
+                      )}
                       <MenuButton
                         onOpen={(e) => contextMenuCollection(e, collection.id)}
                       />
@@ -186,6 +190,7 @@ export const ListContainer = memo(function ListContainer({
                       }
                       style={{ userSelect: "none", cursor: "pointer" }}
                       group="shared"
+                      disabled={readOnly}
                       onStart={() => setDragging(true)}
                       onEnd={() => setDragging(false)}
                       animation={200}
@@ -200,6 +205,7 @@ export const ListContainer = memo(function ListContainer({
                             dbService={dbService}
                             reload={reload}
                             task={task}
+                            readOnly={readOnly}
                             contextMenuTask={contextMenuTask}
                             editTask={editTask}
                             tooltip={tooltip}

@@ -92,7 +92,33 @@ const ALLOWED_EMAILS: &str = "
 CREATE TABLE allowed_emails (email TEXT PRIMARY KEY, added_at INTEGER NOT NULL);
 ";
 
-const VERSION: i64 = 2;
+/// Each member has a copy of the shared board in their own account: sharing.rs keeps them the same.
+/// A share without an account waits for the person to log in.
+const SHARING: &str = "
+CREATE TABLE shares (
+  owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  board_uid TEXT NOT NULL,
+  email TEXT NOT NULL,
+  account_id TEXT REFERENCES accounts(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('read', 'edit')),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, board_uid, email)
+);
+CREATE INDEX shares_account ON shares (account_id);
+CREATE TABLE share_links (
+  token TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  board_uid TEXT NOT NULL,
+  access TEXT NOT NULL CHECK (access IN ('public', 'account')),
+  role TEXT NOT NULL CHECK (role IN ('read', 'edit')),
+  UNIQUE (owner_id, board_uid)
+);
+-- Where the browser gives the hand back to the app, and the proof that it did.
+ALTER TABLE links ADD COLUMN return_to TEXT;
+ALTER TABLE links ADD COLUMN grant_hash TEXT;
+";
+
+const VERSION: i64 = 3;
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     prepare(Connection::open(path)?)
@@ -120,7 +146,10 @@ pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
         tx.execute_batch(SCHEMA)?;
         renew_epoch(&tx)?;
     }
-    tx.execute_batch(ALLOWED_EMAILS)?;
+    if version < 2 {
+        tx.execute_batch(ALLOWED_EMAILS)?;
+    }
+    tx.execute_batch(SHARING)?;
     tx.pragma_update(None, "user_version", VERSION)?;
     tx.commit()
 }

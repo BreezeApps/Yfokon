@@ -9,6 +9,7 @@ pub mod link;
 pub mod maintenance;
 pub mod pages;
 pub mod session;
+pub mod sharing;
 pub mod sync;
 pub mod web;
 
@@ -24,7 +25,7 @@ use axum::{
     http::{HeaderValue, header},
     middleware::{self, Next},
     response::Response,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
 };
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
@@ -32,6 +33,8 @@ use sha2::{Digest, Sha256};
 use crate::{config::Config, limiter::Limiter};
 
 const SYNC_LIMIT: usize = 10 * 1024 * 1024;
+/// Enough for a visitor, who only sends the changes of one board.
+const GUEST_LIMIT: usize = 1024 * 1024;
 const BODY_LIMIT: usize = 16 * 1024;
 
 pub struct AppState {
@@ -85,6 +88,11 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/me", get(api::me))
         .route("/api/devices", get(api::devices))
         .route("/api/devices/{id}", delete(api::revoke))
+        .route("/api/shares", get(sharing::list))
+        .route("/api/boards/{uid}/members", put(sharing::set_member))
+        .route("/api/boards/{uid}/link", put(sharing::set_link).delete(sharing::remove_link))
+        .route("/api/shared", post(sharing::open))
+        .route("/api/shared/join", post(sharing::join))
         .route("/admin", get(admin::home))
         .route("/admin/allow", post(admin::allow))
         .route("/admin/disallow", post(admin::disallow))
@@ -95,6 +103,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/admin/accounts/{id}/delete", post(admin::delete))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .route("/api/sync", post(api::sync).layer(DefaultBodyLimit::max(SYNC_LIMIT)))
+        .route("/api/shared/sync", post(sharing::sync).layer(DefaultBodyLimit::max(GUEST_LIMIT)))
         .fallback(web::file)
         .layer(middleware::from_fn(security_headers))
         .with_state(state)
