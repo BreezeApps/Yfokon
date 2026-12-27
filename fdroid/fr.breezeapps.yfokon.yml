@@ -1,0 +1,38 @@
+Categories:
+  - Task
+License: CC-BY-NC-4.0
+AuthorName: BreezeApps
+WebSite: https://breezeapps.marvideo.fr/yfokon/
+SourceCode: https://github.com/BreezeApps/Yfokon
+IssueTracker: https://github.com/BreezeApps/Yfokon/issues
+Changelog: https://github.com/BreezeApps/Yfokon/releases
+
+AutoName: Yfokon
+
+RepoType: git
+Repo: https://github.com/BreezeApps/Yfokon.git
+
+Builds:
+  - versionName: 1.0.9
+    versionCode: 1000009
+    commit: v1.0.9
+    sudo:
+      - apt-get update
+      - apt-get install -y rustup npm build-essential
+      - npm install -g pnpm@12.29.0
+    init:
+      - rustup default 1.96.0
+      - rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+    output: src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+    build:
+      - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
+      - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+      - pnpm install --frozen-lockfile
+      - pnpm tauri android build --apk --target aarch64 armv7 x86_64
+    ndk: 28.2.13676358
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+UpdateCheckData: src-tauri/tauri.conf.json|"versionCode":\s*(\d+)|.|"version":\s*"([\d.]+)"
+CurrentVersion: 1.0.9
+CurrentVersionCode: 1000009

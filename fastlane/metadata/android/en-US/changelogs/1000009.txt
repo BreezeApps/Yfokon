@@ -1,0 +1,2 @@
+* Share a tab with a person or a link, to view or to edit
+* Simpler login to the server: no more code to compare

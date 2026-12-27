@@ -1,0 +1,13 @@
+Yfokon keeps your to-do lists simple, and on your device: no account, no ads, no tracking.
+
+* Group your lists in tabs
+* Give each task a title and, if you like, a description and a due date
+* Drag tasks from one list to another
+* Get a notification when a task is due
+* See upcoming tasks on your home screen with the widget
+* Export a list or a whole tab to PDF
+* Back up your data, stored in a single SQLite file
+
+Sync is optional: link your devices to a Yfokon server that you host yourself to find the same tasks on your phone, your computer and in a browser, and to share tabs. Without a server, everything stays on your device.
+
+Available in English, French, German and Spanish.

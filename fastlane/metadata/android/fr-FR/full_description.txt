@@ -1,0 +1,13 @@
+Yfokon gère vos listes de tâches simplement, sur votre appareil : pas de compte, pas de publicité, pas de pistage.
+
+* Regroupez vos listes dans des onglets
+* Donnez à chaque tâche un titre et, si vous le souhaitez, une description et une échéance
+* Déplacez les tâches d'une liste à l'autre
+* Recevez une notification quand une tâche arrive à échéance
+* Affichez les tâches à venir sur l'écran d'accueil avec le widget
+* Exportez une liste ou un onglet entier en PDF
+* Sauvegardez vos données, gardées dans un seul fichier SQLite
+
+La synchronisation est facultative : reliez vos appareils à un serveur Yfokon que vous hébergez vous-même pour retrouver les mêmes tâches sur votre téléphone, votre ordinateur et dans un navigateur, et partager des onglets. Sans serveur, tout reste sur votre appareil.
+
+Disponible en français, anglais, allemand et espagnol.

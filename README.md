@@ -51,6 +51,18 @@ pnpm tauri ios build
 
 Les builds seront créés dans le dossier `src-tauri/target/release/bundle`.
 
+### Publier sur F-Droid
+La fiche (textes, icône, nouveautés) est dans `fastlane/metadata/android/`, et la recette de compilation dans `fdroid/fr.breezeapps.yfokon.yml`.
+
+> **Bloquant :** F-Droid n'accepte que les licences libres. La licence actuelle interdit l'usage commercial, elle sera donc refusée tant qu'elle n'aura pas été remplacée (GPL-3.0, MIT, etc.), avec l'accord de tous les contributeurs.
+
+À chaque version :
+1. Dans `src-tauri/tauri.conf.json`, changer `version` et `bundle.android.versionCode` (`1.2.3` donne `1002003`), ainsi que `version` dans `package.json`.
+2. Décrire les nouveautés dans `changelogs/<versionCode>.txt`, en français et en anglais. `pnpm test` signale un oubli.
+3. Publier la version : F-Droid la détecte grâce à son tag `v1.2.3`.
+
+Pour la première demande, une fois la licence changée et le tag `v1.0.9` publié : mettre à jour `License` dans la recette, puis la proposer dans `metadata/` sur [fdroiddata](https://gitlab.com/fdroid/fdroiddata).
+
 ## 🚀 Fonctionnalités
 - **Gestion de listes de tâches :**
 - Sécurité : vos tâches restent sur votre appareil, sauf si vous le reliez à un serveur Yfokon.

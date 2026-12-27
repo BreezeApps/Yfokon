@@ -44,6 +44,9 @@
     "longDescription": "Yfokon est une application open-source permettant de gérer facilement ses tâches avec une interface moderne et fluide.",
     "externalBin": [],
     "copyright": "Copyright © 2026 BreezeApps",
+    "android": {
+      "versionCode": 1000009
+    },
     "linux": {
       "appimage": {
         "bundleMediaFramework": false,
