@@ -11,6 +11,7 @@ AutoName: Yfokon
 
 RepoType: git
 Repo: https://github.com/BreezeApps/Yfokon.git
+Binaries: https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_universal.apk
 
 Builds:
   - versionName: 1.0.9
@@ -22,14 +23,18 @@ Builds:
       - npm install -g pnpm@12.29.0
     init:
       - rustup default 1.96.0
-      - rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-    output: src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+      - rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
     build:
       - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
       - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+      - export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/build"
       - pnpm install --frozen-lockfile
-      - pnpm tauri android build --apk --target aarch64 armv7 x86_64
+      - pnpm tauri android build --apk
     ndk: 28.2.13676358
+
+AllowedAPKSigningKeys: c70952f2045fff1a0305e1d850673f926026b5197bb97feb749ffff6a5a73f74
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$

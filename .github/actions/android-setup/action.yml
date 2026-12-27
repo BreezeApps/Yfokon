@@ -1,0 +1,66 @@
+name: "Android setup"
+description: "Tools and settings of the Android build. F-Droid must get the same APK: keep them equal to fdroid/fr.breezeapps.yfokon.yml"
+
+inputs:
+  key-alias:
+    description: "Alias of the signing key"
+    required: true
+  key-password:
+    description: "Password of the signing key"
+    required: true
+  key-base64:
+    description: "Keystore, encoded in base64"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 12.29.0
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+        cache: 'pnpm'
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 21
+
+    - name: Rust and NDK
+      shell: bash
+      run: |
+        rustup toolchain install 1.96.0 --profile minimal
+        rustup default 1.96.0
+        rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+        # "yes" is cut off when sdkmanager ends: only the result of sdkmanager counts
+        set +o pipefail
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
+        NDK="$ANDROID_HOME/ndk/28.2.13676358"
+        test -d "$NDK"
+        {
+          echo "NDK_HOME=$NDK"
+          echo "ANDROID_NDK_HOME=$NDK"
+          echo "TARGET_RANLIB=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
+          # The folders of the machine must not end up in the libraries
+          echo "RUSTFLAGS=--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$GITHUB_WORKSPACE=/build"
+        } >> "$GITHUB_ENV"
+
+    - name: Signing key
+      shell: bash
+      env:
+        KEY_ALIAS: ${{ inputs.key-alias }}
+        KEY_PASSWORD: ${{ inputs.key-password }}
+        KEY_BASE64: ${{ inputs.key-base64 }}
+      run: |
+        base64 -d <<< "$KEY_BASE64" > "$RUNNER_TEMP/keystore.jks"
+        cat > src-tauri/gen/android/keystore.properties <<EOF
+        keyAlias=$KEY_ALIAS
+        password=$KEY_PASSWORD
+        storeFile=$RUNNER_TEMP/keystore.jks
+        EOF
+
+    - shell: bash
+      run: pnpm install --frozen-lockfile

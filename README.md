@@ -59,6 +59,8 @@ La fiche (textes, icône, nouveautés) est dans `fastlane/metadata/android/`, et
 2. Décrire les nouveautés dans `changelogs/<versionCode>.txt`, en français et en anglais. `pnpm test` signale un oubli.
 3. Publier la version : F-Droid la détecte grâce à son tag `v1.2.3`.
 
+F-Droid garde la signature de l'APK publié sur GitHub s'il obtient exactement le même en compilant. Les versions des outils doivent donc rester identiques dans la recette et dans `.github/actions/android-setup/action.yml` (`pnpm test` signale un écart). Le workflow `android trial` compile l'APK signé sans rien publier, pour comparer.
+
 Pour la première demande, une fois le tag `v1.0.9` publié : dans la recette, remplacer la valeur de `commit` par le hash complet (`git rev-parse v1.0.9^{commit}`), puis proposer la recette dans `metadata/` sur [fdroiddata](https://gitlab.com/fdroid/fdroiddata).
 
 ## 🚀 Fonctionnalités
