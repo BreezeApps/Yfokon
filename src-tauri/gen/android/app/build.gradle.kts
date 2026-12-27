@@ -37,6 +37,10 @@ android {
         versionCode = baseVersionCode
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // An encrypted list for Google, added when signing: F-Droid refuses it
+    dependenciesInfo {
+        includeInApk = false
+    }
     productFlavors {
         listOf("arm", "arm64", "x86", "x86_64").forEachIndexed { index, arch ->
             getByName(arch) { versionCode = baseVersionCode + index + 1 }
