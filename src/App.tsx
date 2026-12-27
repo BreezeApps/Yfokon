@@ -423,12 +423,6 @@ function App({
         handleCollectionItemClick={handleCollectionItemClick}
         handleTaskItemClick={handleTaskItemClick}
       />
-      {/* <img
-        src="/CC_BY-NC-SA.png"
-        alt="Creative Commons BY-NC-SA"
-        className="absolute bottom-0 right-0 z-50"
-        width="100"
-      /> */}
     </div>
   );
 }
