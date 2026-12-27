@@ -3,7 +3,6 @@ import { Api, ApiFailure, type Fetch, type Token } from "./api";
 const RETRY_DELAY = 2_000;
 const ATTEMPTS = 5;
 
-/** The address of a server from what the user typed, or `null` when it cannot be used. */
 export function toServerUrl(text: string): string | null {
   const trimmed = text.trim();
   try {
@@ -16,7 +15,6 @@ export function toServerUrl(text: string): string | null {
   }
 }
 
-/** Shown in the list of the linked devices. */
 export function guessDeviceName(): string {
   const agent = navigator.userAgent;
   if (/Android/i.test(agent)) return "Android";
@@ -33,18 +31,14 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** How the browser comes back to the app. */
 export type LoginReturn = {
-  /** What the server needs to know to send the browser back here. */
   returnTo: string;
-  /** Waits for the browser, and returns the proof it brings for the login `id`. */
   wait: (id: string) => Promise<string>;
   stop: () => void;
 };
 
 type LinkRequest = { id: string; secret: string; url: string; code?: string };
 
-/** Lets the user log in with their browser, which then comes back to the app. */
 export async function login({
   fetch,
   serverUrl,
@@ -72,13 +66,11 @@ export async function login({
     if (!link.url?.startsWith(`${serverUrl}/`)) {
       throw new ApiFailure("server", "PUBLIC_URL differs from the address used");
     }
-    // Servers before 1.0.9 want the user to compare a code
     if (link.code) throw new ApiFailure("outdated");
     signal.throwIfAborted();
     const aborted = new Promise<never>((_, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     });
-    // Listening first: the browser may come back at once
     const grant = back.wait(link.id);
     grant.catch(() => {});
     await openUrl(link.url);
@@ -89,7 +81,6 @@ export async function login({
           id: link.id, secret: link.secret, grant: proof,
         });
       } catch (e) {
-        // Phones may take a moment to give the network back to the app
         const isOffline = e instanceof ApiFailure && e.reason === "unreachable";
         if (!isOffline || attempt === ATTEMPTS) throw e;
         await wait(RETRY_DELAY, signal);

@@ -36,11 +36,6 @@ type props = {
   syncSettings: ReactNode;
 };
 
-/**
- * The `ConfigPage` function handles configuration settings, including theme
- * selection, language selection, font size selection, and advanced settings like database path, backup creation, and backup
- * import.
- */
 export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSettings }: props) {
   const [dbPath, setDbPath] = useState<string | null>("");
   const [language, setLanguage] = useState<string>("");
@@ -99,15 +94,6 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSe
       hidden={!show}
       className={`z-48 top-0 h-full w-full absolute overflow-y-auto bg-gray-100 dark:bg-gray-950`}
     >
-      {/* <Button onClick={() => setShow(false)} variant={"ghost"}>
-        <img className="h-6 ml-2" src="/icons/fermer.svg" />
-      </Button> */}
-      {/* <button
-        className={`absolute text-2xl ml-2`}
-        onClick={() => setShow(false)}
-      >
-        <img className="h-6 dark:invert" src="/icons/fermer.svg" />
-      </button> */}
       <h1 className={`my-4 text-center text-3xl font-bold text-gray-900 dark:text-white`}>
         {t("app_config")}
       </h1>
@@ -191,24 +177,10 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSe
           </div>
         </div>
         {show && syncSettings}
-        {/* <div className="space-y-4">
-          <h2 className="text-lg font-semibold text-gray-700 dark:text-white">
-            {t("Feature_Toggles")}
-          </h2>
-        </div> */}
         {dataFile && (
         <div className="space-y-4">
           <div>
-            {/* Mobile apps can only keep the database in their own folder */}
             <div className="space-y-2" hidden={isMobile}>
-              {/*<button
-                type="button"
-                id="plugin-button"
-                // onClick="go_plugin_window()"
-                className="rounded bg-blue-500 px-4 py-2 font-bold text-white hover:bg-blue-700"
-              >
-                {t("GoPlugin")}
-              </button>*/}
               <Button
                 onClick={async () =>
                   setDbPath((await dataFile?.choose()) || dbPath)
@@ -240,16 +212,6 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSe
               >
                 {t("Make_Backup")}
               </Button>
-              {/* <Button
-                type="button"
-                id="backup-import-button"
-                // onClick={async () => {console.log(await dbService.importBackup())}}
-                onClick={() => {
-                  message(t("Future_Function"), { kind: "warning" });
-                }}
-              >
-                {t("Backup_Import")}
-              </Button> */}
             </div>
           </div>
         </div>

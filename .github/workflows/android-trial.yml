@@ -3,7 +3,7 @@ name: "android trial"
 # Builds the signed APK like a release, without publishing it, to compare it with the one of F-Droid
 on:
   push:
-    branches: [gpl-3.0]
+    branches: [split-apk]
   workflow_dispatch:
 
 permissions:
@@ -20,9 +20,12 @@ jobs:
           key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
           key-base64: ${{ secrets.ANDROID_KEY_BASE64 }}
       - run: pnpm tauri android build
+      - run: scripts/buildSplitApks.sh out
       - uses: actions/upload-artifact@v4
         with:
           name: yfokon-android-trial
-          path: src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
+          path: |
+            src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
+            out/*.apk
           if-no-files-found: error
           retention-days: 3

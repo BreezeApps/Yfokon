@@ -11,34 +11,103 @@ AutoName: Yfokon
 
 RepoType: git
 Repo: https://github.com/BreezeApps/Yfokon.git
-Binaries: https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_universal.apk
 
 Builds:
-  - versionName: 1.0.9
-    versionCode: 1000009
-    commit: v1.0.9
+  - versionName: 1.0.10
+    versionCode: 10000101
+    commit: v1.0.10
     sudo:
       - apt-get update
       - apt-get install -y rustup npm build-essential
       - npm install -g pnpm@12.29.0
     init:
       - rustup default 1.96.0
-      - rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android
-        x86_64-linux-android
+      - rustup target add armv7-linux-androideabi
     output: 
-      src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+      src-tauri/gen/android/app/build/outputs/apk/arm/release/app-arm-release-unsigned.apk
+    binary: 
+      https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_armeabi-v7a.apk
     build:
       - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
       - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
       - export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/build"
       - pnpm install --frozen-lockfile
-      - pnpm tauri android build --apk
+      - pnpm tauri android build --apk --split-per-abi --target armv7
+    ndk: 28.2.13676358
+
+  - versionName: 1.0.10
+    versionCode: 10000102
+    commit: v1.0.10
+    sudo:
+      - apt-get update
+      - apt-get install -y rustup npm build-essential
+      - npm install -g pnpm@12.29.0
+    init:
+      - rustup default 1.96.0
+      - rustup target add aarch64-linux-android
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release-unsigned.apk
+    binary: 
+      https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_arm64-v8a.apk
+    build:
+      - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
+      - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+      - export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/build"
+      - pnpm install --frozen-lockfile
+      - pnpm tauri android build --apk --split-per-abi --target aarch64
+    ndk: 28.2.13676358
+
+  - versionName: 1.0.10
+    versionCode: 10000103
+    commit: v1.0.10
+    sudo:
+      - apt-get update
+      - apt-get install -y rustup npm build-essential
+      - npm install -g pnpm@12.29.0
+    init:
+      - rustup default 1.96.0
+      - rustup target add i686-linux-android
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/x86/release/app-x86-release-unsigned.apk
+    binary: https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_x86.apk
+    build:
+      - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
+      - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+      - export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/build"
+      - pnpm install --frozen-lockfile
+      - pnpm tauri android build --apk --split-per-abi --target i686
+    ndk: 28.2.13676358
+
+  - versionName: 1.0.10
+    versionCode: 10000104
+    commit: v1.0.10
+    sudo:
+      - apt-get update
+      - apt-get install -y rustup npm build-essential
+      - npm install -g pnpm@12.29.0
+    init:
+      - rustup default 1.96.0
+      - rustup target add x86_64-linux-android
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/x86_64/release/app-x86_64-release-unsigned.apk
+    binary: https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_x86_64.apk
+    build:
+      - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
+      - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+      - export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/build"
+      - pnpm install --frozen-lockfile
+      - pnpm tauri android build --apk --split-per-abi --target x86_64
     ndk: 28.2.13676358
 
 AllowedAPKSigningKeys: c70952f2045fff1a0305e1d850673f926026b5197bb97feb749ffff6a5a73f74
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
+VercodeOperation:
+  - '%c * 10 + 1'
+  - '%c * 10 + 2'
+  - '%c * 10 + 3'
+  - '%c * 10 + 4'
 UpdateCheckData: src-tauri/tauri.conf.json|"versionCode":\s*(\d+)|.|"version":\s*"([\d.]+)"
-CurrentVersion: 1.0.9
-CurrentVersionCode: 1000009
+CurrentVersion: 1.0.10
+CurrentVersionCode: 10000104

@@ -7,7 +7,6 @@ use yfokon_server::{maintenance, now_ms};
 
 const OTHER: &str = "autre@exemple.fr";
 
-/// A device that remembers its cursor, like the real ones.
 struct Device<'a> {
     server: &'a TestServer,
     token: String,
@@ -28,7 +27,6 @@ impl<'a> Device<'a> {
         answer
     }
 
-    /// Everything the account holds, as a new device receives it.
     async fn all(&self) -> Value {
         self.server.sync(&self.token, json!({})).await.json().await.unwrap()
     }
@@ -44,7 +42,6 @@ impl<'a> Device<'a> {
         self.ask(Method::PUT, "/api/boards/b/members", body).await
     }
 
-    /// Returns the token of the link.
     async fn link(&self, access: &str, role: &str) -> String {
         let body = json!({ "access": access, "role": role });
         let (status, answer) = self.ask(Method::PUT, "/api/boards/b/link", body).await;
@@ -80,7 +77,6 @@ fn tasks(answer: &Value) -> Vec<String> {
     names(answer, "tasks", "names")
 }
 
-/// Board b with task t in list l, to share, and board p with task secret in list lp, private.
 async fn owner(server: &TestServer) -> Device<'_> {
     let mut owner = Device::new(server, EMAIL).await;
     owner.sync(json!({
@@ -113,7 +109,6 @@ async fn an_editor_sees_the_board_and_changes_it() {
     assert_eq!(news["deletions"], json!([{ "kind": "task", "uid": "new" }]));
     other.sync(json!({ "deletions": [{ "kind": "collection", "uid": "l" }] })).await;
     assert_eq!(names(&owner.all().await, "collections", "names"), ["lp"]);
-    // Nothing else moved
     assert_eq!(tasks(&owner.all().await), ["Secret"]);
     assert_eq!(names(&other.all().await, "boards", "name"), ["A moi", "Maison"]);
 }
@@ -126,7 +121,6 @@ async fn syncing_without_changes_stays_quiet() {
     owner.share(OTHER, json!("edit")).await;
     other.sync(json!({})).await;
     let cursor = other.cursor;
-    // The whole board sent again, as after a restore
     let all = other.all().await;
     other.sync(json!({ "boards": all["boards"], "collections": all["collections"], "tasks": all["tasks"] })).await;
     owner.sync(json!({})).await;
@@ -149,14 +143,12 @@ async fn what_a_reader_changes_is_put_back() {
     assert_eq!(tasks(&answer), ["Pain"]);
     assert_eq!(answer["deletions"], json!([{ "kind": "task", "uid": "new" }]));
 
-    // The device ignores a row in the answer to its own deletion: it must come again
     other.sync(json!({ "deletions": [{ "kind": "collection", "uid": "l" }] })).await;
     let next = other.sync(json!({})).await;
     assert_eq!(names(&next, "collections", "names"), ["l"]);
     assert_eq!(tasks(&next), ["Pain"]);
     assert_eq!(tasks(&owner.sync(json!({})).await), Vec::<String>::new());
 
-    // Promoted, then back to reading
     owner.share(OTHER, json!("edit")).await;
     other.sync(json!({ "tasks": [task("t", "l", "Brioche", now_ms())] })).await;
     assert_eq!(tasks(&owner.sync(json!({})).await), ["Brioche"]);
@@ -169,7 +161,6 @@ async fn a_member_cannot_reach_the_other_boards_of_the_owner() {
     let mut other = Device::new(&server, OTHER).await;
     owner.share(OTHER, json!("edit")).await;
     let now = now_ms();
-    // Uids that the member should not even know
     other.sync(json!({
         "boards": [board("p", "Volé", now)],
         "collections": [list("lp", "p")],
@@ -179,7 +170,6 @@ async fn a_member_cannot_reach_the_other_boards_of_the_owner() {
     let all = owner.all().await;
     assert_eq!(tasks(&all), ["Pain", "Secret"]);
     assert_eq!(names(&all, "boards", "name"), ["Maison", "Privé"]);
-    // Nor can the owner touch what the member keeps elsewhere
     other.sync(json!({ "boards": [board("x", "X", 100)], "collections": [list("lx", "x")],
         "tasks": [task("tx", "lx", "A moi", 100)] })).await;
     let mut again = Device::new(&server, EMAIL).await;
@@ -197,7 +187,6 @@ async fn leaving_removing_and_deleting() {
     let gone = json!([{ "kind": "task", "uid": "t" }, { "kind": "collection", "uid": "l" },
         { "kind": "board", "uid": "b" }]);
 
-    // The member leaves: the owner keeps everything
     owner.share(OTHER, json!("edit")).await;
     other.sync(json!({})).await;
     other.sync(json!({ "deletions": [{ "kind": "board", "uid": "b" }] })).await;
@@ -205,14 +194,12 @@ async fn leaving_removing_and_deleting() {
     let (_, shares) = owner.ask(Method::GET, "/api/shares", json!(null)).await;
     assert_eq!(shares, json!([]));
 
-    // Invited again, then removed
     owner.share(OTHER, json!("read")).await;
     assert_eq!(tasks(&other.sync(json!({})).await), ["Pain"]);
     let (_, share) = owner.share(OTHER, json!(null)).await;
     assert_eq!(share["members"], json!([]));
     assert_eq!(other.sync(json!({})).await["deletions"], gone);
 
-    // Deleted by the owner
     owner.share(OTHER, json!("edit")).await;
     other.sync(json!({})).await;
     owner.sync(json!({ "deletions": [{ "kind": "board", "uid": "b" }] })).await;
@@ -240,7 +227,6 @@ async fn only_the_owner_shares_and_only_with_known_people() {
     let (status, error) = owner.share("inconnu@exemple.fr", json!("read")).await;
     assert_eq!((status, &error["error"]), (StatusCode::UNPROCESSABLE_ENTITY, &json!("unknown_person")));
     assert_eq!(owner.share(EMAIL, json!("read")).await.0, StatusCode::CONFLICT);
-    // Not theirs, then received
     assert_eq!(other.share(ADMIN, json!("read")).await.0, StatusCode::NOT_FOUND);
     owner.share(OTHER, json!("edit")).await;
     assert_eq!(other.share(ADMIN, json!("read")).await.0, StatusCode::FORBIDDEN);
@@ -277,14 +263,12 @@ async fn a_public_link_shows_only_its_board_without_an_account() {
     guest_sync(&server, &token, edit.clone()).await;
     assert_eq!(tasks(&owner.all().await), ["Pain", "Secret"]);
 
-    // Same address once the link allows changes
     assert_eq!(owner.link("public", "edit").await, token);
     let (_, seen) = guest_sync(&server, &token, edit).await;
     assert_eq!(tasks(&seen), ["Visiteur"]);
     assert_eq!(tasks(&owner.all().await), ["Secret", "Visiteur"]);
     assert_eq!(tasks(&other.sync(json!({})).await), ["Visiteur"]);
 
-    // Private again, then removed
     owner.link("account", "edit").await;
     assert_eq!(guest_sync(&server, &token, json!({})).await.0, StatusCode::UNAUTHORIZED);
     owner.ask(Method::DELETE, "/api/boards/b/link", json!(null)).await;
@@ -309,7 +293,6 @@ async fn an_account_link_needs_a_login_then_adds_the_board() {
         assert_eq!(other.ask(Method::POST, "/api/shared/join", body.clone()).await.0, StatusCode::OK);
     }
     assert_eq!(tasks(&other.sync(json!({})).await), ["Pain"]);
-    // The owner opening their own link does not become a member
     owner.ask(Method::POST, "/api/shared/join", body).await;
     let (_, shares) = owner.ask(Method::GET, "/api/shares", json!(null)).await;
     assert_eq!(shares[0]["members"], json!([{ "email": OTHER, "role": "edit", "pending": false }]));

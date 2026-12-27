@@ -21,7 +21,6 @@ pub struct SyncResponse {
     pub protocol: u32,
     pub epoch: String,
     pub cursor: i64,
-    /// The device must start again from cursor 0 and send everything it has.
     pub reset: bool,
     pub boards: Vec<Board>,
     pub collections: Vec<Collection>,
@@ -71,7 +70,6 @@ pub struct Deletion {
 
 #[derive(Debug)]
 pub enum SyncError {
-    /// The app and the server do not speak the same version.
     Protocol,
     Invalid(String),
     Database(rusqlite::Error),
@@ -83,20 +81,12 @@ impl From<rusqlite::Error> for SyncError {
     }
 }
 
-/// What a parent (the board of a list, the list of a task) looks like on the server.
 enum Parent {
     Live,
     Deleted,
     Unknown,
 }
 
-/// Merges the changes of a device, then returns what changed since its last sync.
-///
-/// The most recent change wins, separately for each group of columns that has its own date. A
-/// deletion always wins. On error, or when the answer is a reset, nothing is saved.
-///
-/// Dates in the future are brought back to `now`, but never below the date they replace: when the
-/// clock of the server is late, a new edit must still win.
 pub fn merge(
     conn: &mut Connection,
     account: &str,
@@ -126,14 +116,12 @@ pub fn merge(
         parents_known &= merger.task(task)?;
     }
     if !parents_known {
-        // The device believes that the server has the parent: ask for everything, but only once
         return if request.cursor > 0 {
             Ok(reset(epoch))
         } else {
             Err(SyncError::Invalid("unknown parent".into()))
         };
     }
-    // After the changes: a task moved out of a list deleted in the same request must survive
     for deletion in &request.deletions {
         merger.delete(&deletion.kind, &deletion.uid)?;
     }
@@ -143,15 +131,12 @@ pub fn merge(
     let latest = rev_of(&tx, account)?;
     let mut answer = changes_since(&tx, account, &request, None, epoch, latest)?;
     if !request.deletions.is_empty() {
-        // What a reader deleted has just been restored. The device ignores it as long as it
-        // remembers its deletion: it must hear about it again next time
         answer.cursor = merged;
     }
     tx.commit()?;
     Ok(answer)
 }
 
-/// The same exchange for a visitor, who only sees one board of the account.
 pub fn merge_board(
     conn: &mut Connection,
     owner: &str,
@@ -241,7 +226,6 @@ fn table_of(kind: &str) -> Option<&'static str> {
 pub(crate) struct Merger<'a> {
     tx: &'a Transaction<'a>,
     account: &'a str,
-    /// Revision given to every row changed by this request.
     rev: i64,
     now: i64,
     changed: bool,
@@ -256,7 +240,6 @@ impl<'a> Merger<'a> {
         Ok(Self { tx, account, rev: rev_of(tx, account)? + 1, now, changed: false })
     }
 
-    /// Returns the revision of the account after the changes.
     pub(crate) fn save(self) -> rusqlite::Result<i64> {
         if !self.changed {
             return Ok(self.rev - 1);
@@ -287,7 +270,6 @@ impl<'a> Merger<'a> {
         Ok(())
     }
 
-    /// Returns false when the board is unknown.
     pub(crate) fn collection(&mut self, collection: &Collection) -> Result<bool, SyncError> {
         let parent = self.state("boards", &collection.board_uid)?;
         if matches!(parent, Parent::Unknown) {
@@ -316,7 +298,6 @@ impl<'a> Merger<'a> {
         Ok(true)
     }
 
-    /// Returns false when the list is unknown.
     pub(crate) fn task(&mut self, task: &Task) -> Result<bool, SyncError> {
         let parent = self.state("collections", &task.collection_uid)?;
         if matches!(parent, Parent::Unknown) {
@@ -352,7 +333,6 @@ impl<'a> Merger<'a> {
             ":position_at": task.position_at,
         })? > 0;
         if matches!(parent, Parent::Deleted) {
-            // Unless the server knows a more recent list, the task goes with its list
             let list: String = self.tx.query_row(
                 "SELECT collection_uid FROM tasks WHERE account_id = ?1 AND uid = ?2",
                 [self.account, &task.uid],
@@ -380,7 +360,6 @@ impl<'a> Merger<'a> {
         })
     }
 
-    /// Deletes an item and what it contains now, keeping markers without content.
     pub(crate) fn delete(&mut self, kind: &str, uid: &str) -> Result<(), SyncError> {
         const BOARD: &str = "UPDATE boards SET deleted = 1, rev = ?3, name = '', color = NULL
              WHERE account_id = ?1 AND deleted = 0";
@@ -413,8 +392,6 @@ impl<'a> Merger<'a> {
     }
 }
 
-/// What changed after the cursor, plus the current state of everything the device has just sent: it
-/// may have lost against the server. A new device does not need to hear about old deletions.
 const SELECTED: &str = "account_id = ?1 AND (
     (rev > ?2 AND (deleted = 0 OR ?2 > 0)) OR uid IN (SELECT value FROM json_each(?3)))";
 
@@ -478,7 +455,6 @@ fn changes_since(
     })
 }
 
-/// Returns the live rows, and the uids of the deleted ones.
 fn select<'a, T>(
     tx: &Transaction,
     table: &str,

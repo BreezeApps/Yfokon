@@ -14,13 +14,14 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// Release signing, only when keystore.properties exists (see .github/workflows/build.yml)
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file("keystore.properties")
     if (propFile.exists()) {
         propFile.inputStream().use { load(it) }
     }
 }
+
+val baseVersionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt() * 10
 
 android {
     compileSdk = 37
@@ -30,8 +31,16 @@ android {
         applicationId = "fr.breezeapps.yfokon"
         minSdk = 24
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
+        versionCode = baseVersionCode
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    dependenciesInfo {
+        includeInApk = false
+    }
+    productFlavors {
+        listOf("arm", "arm64", "x86", "x86_64").forEachIndexed { index, arch ->
+            getByName(arch) { versionCode = baseVersionCode + index + 1 }
+        }
     }
     signingConfigs {
         if (!keystoreProperties.isEmpty) {

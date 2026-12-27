@@ -41,7 +41,6 @@ function ConnectForm({
     <div
       className="space-y-4"
       onKeyDown={(e) => {
-        // The settings are one big form, whose first button chooses the database file
         if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
         e.preventDefault();
         connect();
@@ -71,7 +70,6 @@ function ConnectForm({
   );
 }
 
-/** The devices linked to the account. */
 export function Devices({
   service,
 }: {
@@ -244,7 +242,6 @@ function Content({ service, status }: { service: SyncService; status: SyncStatus
   }
 }
 
-/** The part of the settings that links this device to a server. */
 export function SyncSettings({
   service,
   status,
@@ -264,7 +261,6 @@ export function SyncSettings({
   );
 }
 
-/** Shown outside the settings: without an action of the user, nothing is synced any more. */
 export function SyncBanner({
   status,
   openSettings,

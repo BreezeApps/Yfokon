@@ -9,7 +9,6 @@ export function setDragging(value: boolean) {
   action();
 }
 
-/** Runs `action` now, or once the current drag and drop is over. Only the last one is kept. */
 export function whenNotDragging(action: () => void) {
   if (dragging) waiting = action;
   else action();

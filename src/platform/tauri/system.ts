@@ -21,7 +21,6 @@ export async function message(text: string, options?: MessageDialogOptions): Pro
   await showMessage(text, options);
 }
 
-/** Asks where to save a PDF, then writes it. `produce` is only called if the user goes on. */
 export async function savePdf(fileName: string, produce: () => Promise<Blob>): Promise<void> {
   const filePath = await save({
     filters: [{ name: "PDF", extensions: ["pdf"] }],
@@ -32,7 +31,6 @@ export async function savePdf(fileName: string, produce: () => Promise<Blob>): P
   await writeFile(filePath, new Uint8Array(await blob.arrayBuffer()));
 }
 
-/** Handles Android's back button. Returns how to stop. */
 export function listenBackButton(onBack: () => void): () => void {
   if (!isMobile) return () => {};
   const listener = onBackButtonPress(onBack);

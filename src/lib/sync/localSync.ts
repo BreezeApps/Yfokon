@@ -19,10 +19,8 @@ export type SyncState = {
 type Version = { uid: string; dirty: number };
 type Versions = Record<"boards" | "collections" | "tasks", Version[]>;
 
-/** Changes ready to be sent, with the version of each row to notice later changes. */
 export type Collected = { changes: Changes; versions: Versions };
 
-/** What becomes of the data already on the device when it is linked to an account. */
 export type LinkChoice = "send" | "merge" | "keep_account" | "keep_device";
 
 const TABLES = ["boards", "collections", "tasks"] as const;
@@ -34,14 +32,9 @@ function split<T>(rows: (T & Version)[]): [T[], Version[]] {
   ];
 }
 
-/** SQL list of the given fields of each JSON object in ?1. */
 const fields = (names: string[]) =>
   names.map((name) => `json_extract(value, '$.${name}') AS ${name}`).join(", ");
 
-/**
- * Takes the server's columns when the row has no local change, or when the server's date is newer.
- * Without local changes the server is right whatever the dates: it may have corrected a clock.
- */
 const newest = (table: string, date: string, columns: string[]) =>
   [...columns, date]
     .map(
@@ -51,15 +44,9 @@ const newest = (table: string, date: string, columns: string[]) =>
     )
     .join(", ");
 
-/**
- * The sync side of the local database. Tauri's SQL plugin spreads the queries over several
- * connections, so there are no transactions here: each query is safe on its own, and the cursor
- * moves last. If the app stops halfway, the same exchange is simply done again.
- */
 export class LocalSync {
   constructor(private db: SqlDb) {}
 
-  /** `null` when the database is not linked to an account. */
   async getState(): Promise<SyncState | null> {
     const rows = await this.db.select<SyncState[]>(
       "SELECT server_url, account_id, epoch, cursor FROM sync_state;",
@@ -68,7 +55,6 @@ export class LocalSync {
   }
 
   async collectChanges(): Promise<Collected> {
-    // Children first: a parent created in the meantime is then always part of the changes
     const [tasks, taskVersions] = split(
       await this.db.select<(RemoteTask & Version)[]>(
         `SELECT tasks.uid, collections.uid AS collection_uid, task_order, tasks.names, descriptions,
@@ -107,14 +93,10 @@ export class LocalSync {
   }
 
   async applyChanges({ changes, versions }: Collected, response: SyncResponse) {
-    // First: from here on, a row still marked as changed was changed during the exchange
-    // The rows deleted below stay marked: if the app stops before, the server must be told about
-    // them again, or it would never repeat an old deletion
     const deleted = new Set(response.deletions.map(({ uid }) => uid));
     for (const table of TABLES) {
       const sent = versions[table].filter(({ uid }) => !deleted.has(uid));
       if (sent.length === 0) continue;
-      // The list is read once, not once per row: a first sync may hold thousands of rows
       await this.db.execute(
         `UPDATE ${table} SET dirty = 0 WHERE (uid, dirty) IN (
            SELECT json_extract(value, '$.uid'), json_extract(value, '$.dirty') FROM json_each(?1)
@@ -145,7 +127,6 @@ export class LocalSync {
     ]);
   }
 
-  /** Rows deleted here and not yet on the server are left out, and so is what they contained. */
   private async applyRows({ boards, collections, tasks }: SyncResponse) {
     const notDeleted = "uid NOT IN (SELECT uid FROM sync_deletions)";
     if (boards.length > 0) {
@@ -194,7 +175,6 @@ export class LocalSync {
     }
   }
 
-  /** The server has another history: everything here has to be sent again. */
   async startAgain(epoch: string) {
     await this.markAllChanged();
     await this.db.execute("UPDATE sync_state SET epoch = ?1, cursor = 0;", [epoch]);
@@ -206,7 +186,6 @@ export class LocalSync {
     }
   }
 
-  /** Only the examples of the first start, never touched. */
   private async isUnused(): Promise<boolean> {
     const [{ latest }] = await this.db.select<{ latest: number }[]>(
       `SELECT MAX(
@@ -218,7 +197,6 @@ export class LocalSync {
     return latest === 0;
   }
 
-  /** What to do to link this database: "ask" when only the user can decide. */
   async planLink(
     serverUrl: string,
     account: Account,
@@ -231,10 +209,6 @@ export class LocalSync {
     return (await this.isUnused()) ? "keep_account" : "ask";
   }
 
-  /**
-   * @param remoteUids - For "keep_device", the boards of the account, to delete. For "merge", what
-   * was deleted on the account. Unused by the other choices.
-   */
   async link(
     serverUrl: string,
     account: Account,
@@ -243,11 +217,9 @@ export class LocalSync {
   ) {
     await this.unlink();
     if (choice === "keep_account") {
-      // Lists and tasks go with their board
       await this.db.execute("DELETE FROM boards;");
     }
     if (choice === "keep_device" || (choice === "send" && account.rev > 0)) {
-      // The old uids may be deleted on the server, where a deletion is final
       for (const table of TABLES) {
         await this.db.execute(
           `UPDATE ${table} SET uid = lower(hex(randomblob(16)));`,
@@ -255,7 +227,6 @@ export class LocalSync {
       }
     }
     if (choice === "merge" && remoteUids.length > 0) {
-      // Same here, but the rest keeps its uids, not to appear twice
       for (const table of TABLES) {
         await this.db.execute(
           `UPDATE ${table} SET uid = lower(hex(randomblob(16)))
@@ -271,14 +242,12 @@ export class LocalSync {
         [JSON.stringify(remoteUids)],
       );
     }
-    // Last: before this, the database is simply not linked
     await this.db.execute(
       "INSERT INTO sync_state (id, server_url, account_id) VALUES (1, ?1, ?2);",
       [serverUrl, account.account_id],
     );
   }
 
-  /** Forgets the account. The data stays. */
   async unlink() {
     await this.db.execute("DELETE FROM sync_state;");
     await this.db.execute("DELETE FROM sync_deletions;");

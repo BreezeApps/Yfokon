@@ -1,0 +1,1 @@
+* Android : un APK par architecture, environ quatre fois plus léger

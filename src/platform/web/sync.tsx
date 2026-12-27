@@ -11,7 +11,6 @@ import { useSession } from "./session";
 
 const PERIOD = 30_000;
 
-/** After the login, the page offers to add the shared board. */
 function LoginButton() {
   const { t } = useTranslation();
   return (
@@ -67,7 +66,6 @@ function OfflineBanner() {
   );
 }
 
-/** Regularly fetches what the other devices changed. */
 export function useSync(
   data: DataStore,
   reload: () => void,
@@ -103,7 +101,6 @@ export function useSync(
         setOffline(false);
         if (news) whenNotDragging(reload);
       } catch (e) {
-        // The login page shows up by itself, or the end of the link
         if (e instanceof ApiFailure && ["unauthorized", "expired"].includes(e.reason)) window.location.reload();
         else if (!stopped) setOffline(true);
       }

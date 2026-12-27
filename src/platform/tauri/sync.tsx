@@ -13,21 +13,17 @@ const noSubscription = () => () => {};
 
 let current: SyncService | null = null;
 
-/** To call before the app closes. */
 export async function flushSync() {
   await current?.flush();
 }
 
-/** Syncs the open database for as long as the component is displayed. */
 export function useSync(
   data: DataStore,
   reload: () => void,
 ): {
   settings: ReactNode;
   banner: (openSettings: () => void) => ReactNode;
-  /** `null` when nothing can be shared. */
   sharing: SharingActions | null;
-  /** What a visitor may do. `null` for everyone else. */
   guestRole: Role | null;
 } {
   const dbService = data as DatabaseService;

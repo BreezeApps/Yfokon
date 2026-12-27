@@ -12,7 +12,6 @@ async function saveLogin(login: SavedLogin | null) {
   const config = await load("config.json");
   if (login) await config.set(KEY, login);
   else await config.delete(KEY);
-  // The device would have to be linked again if the app stopped before the automatic save
   await config.save();
 }
 

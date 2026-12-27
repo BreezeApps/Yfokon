@@ -1,4 +1,3 @@
-// Checked by the compiler only: the web version must offer everything the interface imports.
 import type * as tauriFeatures from "./tauri/features";
 import type * as tauriRoot from "./tauri/Root";
 import type * as tauriSync from "./tauri/sync";

@@ -1,6 +1,3 @@
-//! At the end of a login, the browser comes back to the app through an address of this computer.
-//! Nobody else can receive what it brings.
-
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{Ipv4Addr, TcpListener, TcpStream},
@@ -13,17 +10,14 @@ use std::{
 
 use tauri::{Manager, State, WebviewWindow};
 
-/// The request expires on the server at the same time.
 const LIFE: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Default)]
 pub struct LoginReturn {
     listener: Mutex<Option<TcpListener>>,
-    /// Changes to stop the current wait.
     turn: Arc<AtomicU64>,
 }
 
-/// Returns the port that the browser must come back to.
 #[tauri::command]
 pub fn listen_for_login(state: State<LoginReturn>) -> Result<u16, String> {
     let open = || {
@@ -37,7 +31,6 @@ pub fn listen_for_login(state: State<LoginReturn>) -> Result<u16, String> {
     Ok(port)
 }
 
-/// Waits for the browser, and returns the grant it brings for this login.
 #[tauri::command]
 pub async fn wait_for_login(window: WebviewWindow, id: String) -> Result<String, String> {
     let state = window.state::<LoginReturn>();
@@ -80,7 +73,6 @@ fn wait(
     None
 }
 
-/// Browsers also ask for other things, such as an icon: only the right request ends the wait.
 fn answer(mut stream: TcpStream, id: &str) -> Option<String> {
     stream.set_nonblocking(false).ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
@@ -88,7 +80,6 @@ fn answer(mut stream: TcpStream, id: &str) -> Option<String> {
     let mut lines = BufReader::new(stream.try_clone().ok()?.take(16 * 1024)).lines();
     let request = lines.next()?.ok()?;
     let mut is_french = false;
-    // Closing before reading everything would make some browsers show an error
     for line in lines.map_while(Result::ok).take_while(|line| !line.is_empty()) {
         is_french |= line.to_lowercase().starts_with("accept-language: fr");
     }
@@ -112,7 +103,6 @@ fn answer(mut stream: TcpStream, id: &str) -> Option<String> {
     grant
 }
 
-/// From "GET /?id=...&grant=... HTTP/1.1".
 fn read_grant(request: &str, id: &str) -> Option<String> {
     let query = request.strip_prefix("GET /?")?.split(' ').next()?;
     let get = |name: &str| {

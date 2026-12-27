@@ -1,5 +1,4 @@
 #![allow(dead_code)]
-//! A Yfokon server and a fake SSO, both listening on real ports.
 
 use std::{
     collections::HashMap,
@@ -18,16 +17,13 @@ use tempfile::TempDir;
 use yfokon_server::{AppState, config::Config, serve};
 
 pub const ADMIN: &str = "chef@exemple.fr";
-/// Allowed by the administrator, like autre@exemple.fr.
 pub const EMAIL: &str = "moi@exemple.fr";
 
-/// What the SSO says about the user.
 #[derive(Clone)]
 pub struct User {
     pub sub: String,
     pub email: Option<String>,
     pub verified: Option<Value>,
-    /// Some providers only give the email in the "userinfo" answer.
     pub only_userinfo: bool,
 }
 
@@ -56,7 +52,6 @@ impl User {
 struct Sso {
     url: String,
     seed: [u8; 32],
-    /// By code: the user, the nonce and the PKCE challenge.
     codes: Mutex<HashMap<String, (User, String, String)>>,
     last_user: Mutex<Option<User>>,
 }
@@ -147,7 +142,6 @@ pub fn location(response: &Response) -> String {
     response.headers()[header::LOCATION].to_str().unwrap().to_string()
 }
 
-/// The cookies set by an answer, ready to be sent back.
 pub fn cookies(response: &Response) -> String {
     let all: Vec<&str> = response.headers().get_all(header::SET_COOKIE).iter()
         .map(|cookie| cookie.to_str().unwrap().split(';').next().unwrap())
@@ -192,7 +186,6 @@ impl TestServer {
             .send().await.unwrap()
     }
 
-    /// Goes to the SSO and comes back. Returns the answer of the callback.
     pub async fn login_answer(&self, path: &str, user: User) -> Response {
         let start = self.get(path, "").await;
         assert_eq!(start.status(), StatusCode::SEE_OTHER);
@@ -206,7 +199,6 @@ impl TestServer {
         self.get(&format!("/auth/callback?code=code&state={}", params["state"]), &cookie).await
     }
 
-    /// Returns the session cookie.
     pub async fn login(&self, email: &str) -> String {
         let answer = self.login_answer("/auth/login", User::new(email)).await;
         assert_eq!(answer.status(), StatusCode::SEE_OTHER, "{}", answer.text().await.unwrap());
@@ -223,7 +215,6 @@ impl TestServer {
             .header(header::ORIGIN, &self.url).form(&[("id", id)]).send().await.unwrap()
     }
 
-    /// Links a device and returns its token.
     pub async fn link(&self, email: &str, name: &str) -> String {
         let cookie = self.login(email).await;
         let link: Value =

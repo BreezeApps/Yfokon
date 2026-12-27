@@ -14,10 +14,7 @@ import { isMobile } from "./platform";
 import { type Task } from "./types/Task";
 
 const CHANNEL_ID = "due-tasks";
-// Android refuses more than 500 alarms per app and iOS more than 64 pending notifications. The next
-// ones are scheduled the next time the app is used.
 const MAX_SCHEDULED = 60;
-// Beyond this, tasks that came due while the app was closed are grouped in one notification
 const MAX_MISSED = 3;
 
 export async function areNotificationsEnabled(): Promise<boolean> {
@@ -57,18 +54,14 @@ async function replaceScheduled(dbService: DatabaseService) {
         },
       },
     };
-    // The plugin restores the notifications from this after a reboot
     return { ...notification, sourceJson: JSON.stringify(notification) };
   });
-  // Unlike sendNotification, "batch" stores them, so that they can be cancelled and survive a reboot
   await invoke("plugin:notification|batch", { notifications });
 }
 
 let pendingSync: Promise<void> = Promise.resolve();
 
-/** Mobile: the system shows the notifications, even when the app is closed. */
 export function scheduleDueNotifications(dbService: DatabaseService) {
-  // One at a time: two overlapping runs would mix their cancellations and additions
   pendingSync = pendingSync
     .then(() => replaceScheduled(dbService))
     .catch((e) => console.error("Failed to schedule notifications:", e));
@@ -78,7 +71,6 @@ async function notifyDue(dbService: DatabaseService) {
   const now = new Date();
   const lastCheck = await getConfig("lastDueCheck");
   await setConfig("lastDueCheck", now.toISOString());
-  // Nothing to catch up on the very first time
   if (typeof lastCheck !== "string") return;
   if (!(await areNotificationsEnabled())) return;
 
@@ -94,11 +86,6 @@ async function notifyDue(dbService: DatabaseService) {
   }
 }
 
-/**
- * Desktop: nothing can be scheduled, so the app watches the due dates while it is open. Tasks that
- * came due while it was closed are notified when it starts.
- * @returns A function that stops watching.
- */
 export function watchDueTasks(dbService: DatabaseService): () => void {
   let running = false;
   const check = async () => {

@@ -2,14 +2,12 @@ use std::{net::SocketAddr, path::PathBuf};
 
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// Without a slash at the end.
     pub public_url: String,
     pub listen: SocketAddr,
     pub data_dir: PathBuf,
     pub oidc_issuer: String,
     pub oidc_client_id: String,
     pub oidc_client_secret: String,
-    /// In lowercase. They allow the other people from the administration page.
     pub admin_emails: Vec<String>,
     pub trust_email: bool,
 }
@@ -24,7 +22,6 @@ const REQUIRED: [&str; 6] = [
 ];
 
 impl Config {
-    /// Reads the configuration, or explains everything that is wrong with it.
     pub fn from_vars(get: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let text = |key: &str| get(key).unwrap_or_default().trim().to_string();
         let admin_emails: Vec<String> = text("ADMIN_EMAILS")
@@ -83,7 +80,6 @@ impl Config {
         self.admin_emails.contains(&email.trim().to_lowercase())
     }
 
-    /// Browsers only accept secure cookies over HTTPS. Without it, the server only runs on localhost.
     pub fn is_https(&self) -> bool {
         self.public_url.starts_with("https://")
     }

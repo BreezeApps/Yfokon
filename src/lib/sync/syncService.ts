@@ -13,7 +13,6 @@ import { PROTOCOL } from "./protocol";
 import { Scheduler } from "./scheduler";
 import type { Share, SharingActions } from "./sharing";
 
-/** What lets this device in. Kept in the app's configuration, never in the database file. */
 export type SavedLogin = {
   serverUrl: string;
   token: string;
@@ -23,15 +22,12 @@ export type SavedLogin = {
 
 export type SyncStatus =
   | { state: "off"; failure: FailureReason | null }
-  /** Waiting for the user to log in with their browser. */
   | { state: "connecting"; inBrowser: boolean }
-  /** Both the device and the account hold data. */
   | {
       state: "choose";
       email: string;
       serverUrl: string;
       failure: FailureReason | "backup" | null;
-      /** The choice was made, and is being applied. */
       busy: boolean;
     }
   | {
@@ -43,7 +39,6 @@ export type SyncStatus =
       failure: FailureReason | null;
       backupPath: string | null;
     }
-  /** The database is linked, but this device may no longer access the account. */
   | { state: "disconnected"; serverUrl: string; failure: FailureReason | null };
 
 const FLUSH_TIMEOUT = 3_000;
@@ -58,16 +53,9 @@ type Options = {
   loadLogin: () => Promise<SavedLogin | null>;
   saveLogin: (login: SavedLogin | null) => Promise<void>;
   openUrl: (url: string) => Promise<void>;
-  /** Gets ready for the return of the browser after the login. */
   listen: () => Promise<LoginReturn>;
-  /**
-   * Copies the database. Returns the path of the copy, empty when the user chose it, or `null` if
-   * they gave up.
-   */
   backup: () => Promise<string | null>;
-  /** Another device changed something. */
   onNews: () => void;
-  /** Only for the tests. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 };
 
@@ -77,7 +65,6 @@ function reasonOf(error: unknown): FailureReason {
   return "server";
 }
 
-/** Keeps the database of a device in sync with an account, and tells the interface about it. */
 export class SyncService {
   status: SyncStatus = { state: "off", failure: null };
   private listeners = new Set<() => void>();
@@ -109,7 +96,6 @@ export class SyncService {
     for (const listener of this.listeners) listener();
   }
 
-  /** Changes some fields of the "linked" status, if it still is the current one. */
   private updateLinked(changes: Partial<Extract<SyncStatus, { state: "linked" }>>) {
     if (this.status.state === "linked") this.setStatus({ ...this.status, ...changes });
   }
@@ -137,7 +123,6 @@ export class SyncService {
     return new Api(saved.serverUrl, saved.token, this.options.fetch);
   }
 
-  /** Finds the status that matches the database and the saved login. */
   private async resume(failure: FailureReason | null = null) {
     const state = await this.local.getState();
     if (this.stopped) return;
@@ -153,7 +138,6 @@ export class SyncService {
     ) {
       this.setLinked(null);
     } else {
-      // The user opened another database file
       this.askChoice(null);
     }
   }
@@ -176,7 +160,6 @@ export class SyncService {
     await this.options.saveLogin(saved);
   }
 
-  /** Links this device through the browser. The status tells how it goes. */
   async connect(serverUrl: string) {
     if (this.connecting) return;
     const abort = new AbortController();
@@ -217,9 +200,7 @@ export class SyncService {
     this.connecting?.abort();
   }
 
-  /** The answer of the user when both sides hold data. */
   async choose(choice: Exclude<LinkChoice, "send">) {
-    // Applied twice, the second copy would be made after the data is replaced
     if (!this.saved || this.status.state !== "choose" || this.status.busy) return;
     const saved = this.saved;
     this.askChoice(null, true);
@@ -242,7 +223,6 @@ export class SyncService {
       if (choice === "keep_device") {
         uids = (await api.sync({ ...NOTHING, cursor: 0 })).boards.map(({ uid }) => uid);
       } else if (choice === "merge") {
-        // The server only tells the old deletions to a device that already synced: from 1, not 0
         uids = (await api.sync({ ...NOTHING, cursor: 1 })).deletions.map(({ uid }) => uid);
       }
       await this.local.link(saved.serverUrl, account, choice, uids);
@@ -258,14 +238,12 @@ export class SyncService {
     }
   }
 
-  /** Runs a sync and waits for its end. */
   async syncNow() {
     if (this.status.state !== "linked") return;
     this.scheduler.now();
     await this.idle();
   }
 
-  /** Before the app closes: sends the last changes, without making the user wait for long. */
   async flush() {
     if (!this.scheduler.isWaiting) return;
     await Promise.race([
@@ -278,7 +256,6 @@ export class SyncService {
 
   private async idle() {
     let last;
-    // A sync asked during another one starts right after it
     do {
       last = this.current;
       await last;
@@ -300,7 +277,6 @@ export class SyncService {
       this.updateLinked({ syncing: false, lastSync: Date.now(), failure: null });
       if (news && !this.stopped) this.options.onNews();
     } catch (e) {
-      // The database may be closed under a sync that is no longer wanted
       if (this.stopped) return;
       const reason = reasonOf(e);
       if (reason === "unauthorized") {
@@ -319,7 +295,6 @@ export class SyncService {
     if (this.saved) await this.api(this.saved).revokeDevice(id);
   }
 
-  /** The sharing of the boards. The server must know a board before it can be shared. */
   readonly sharing: SharingActions = {
     list: async () => (this.saved ? await this.api(this.saved).shares() : []),
     setMember: (uid, email, role) => this.share((api) => api.setMember(uid, email, role)),
@@ -333,7 +308,6 @@ export class SyncService {
     return await action(this.api(this.saved));
   }
 
-  /** Logs this device out. Its data stays. */
   async disconnect() {
     if (this.status.state === "choose" && this.status.busy) return;
     this.scheduler.stop();
@@ -343,7 +317,6 @@ export class SyncService {
         const own = (await this.devices()).find(({ current }) => current);
         if (own) await this.revokeDevice(own.id);
       } catch (e) {
-        // Offline: the device can still be revoked from another one
         console.error("Failed to revoke this device:", e);
       }
     }

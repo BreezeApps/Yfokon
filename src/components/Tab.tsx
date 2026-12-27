@@ -27,16 +27,10 @@ type props = {
   contextMenu: (e: React.MouseEvent, boardId: number) => void;
   setShowConfig: (show: boolean) => void;
   isShared: (board: Board) => boolean;
-  /** For the open board. */
   readOnly: boolean;
-  /** A visitor only has the board of their link. */
   isGuest: boolean;
 };
 
-/**
- * The Tabs component renders a list of boards with options for context menu, board
- * selection, and configuration settings.
- */
 export function Tabs({
   dbService,
   allBoards,
@@ -91,7 +85,6 @@ export function Tabs({
                     height: isMobile ? "44px" : "34px",
                     minWidth: window.innerWidth < 768 ? "60px" : "80px",
                     maxWidth: isMobile ? "80vw" : "25rem",
-                    // On mobile, scroll the tabs rather than shrink them
                     flex: isMobile ? "1 0 auto" : "1 1 auto",
                     textAlign: "center",
                     lineHeight: "22px",

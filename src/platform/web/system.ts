@@ -34,11 +34,9 @@ export async function savePdf(fileName: string, produce: () => Promise<Blob>): P
   link.href = url;
   link.download = fileName;
   link.click();
-  // Some browsers start the download after the click returns
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** The back button belongs to the browser. */
 export function listenBackButton(_onBack: () => void): () => void {
   return () => {};
 }

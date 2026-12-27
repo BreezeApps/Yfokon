@@ -1,5 +1,3 @@
-//! The few pages shown outside the app, in French or in English.
-
 use axum::{
     http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
@@ -25,7 +23,6 @@ pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// `body` is HTML: escape what comes from outside.
 pub fn page(status: StatusCode, body: &str) -> Response {
     let html = format!(
         r#"<!DOCTYPE html>

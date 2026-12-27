@@ -2,7 +2,6 @@ import type { Board } from "../types/Board";
 import type { Collection } from "../types/Collection";
 import type { Task } from "../types/Task";
 
-/** What the interface needs from the data, wherever it is stored. */
 export interface DataStore {
   getOptionByKey(key: string): Promise<string | null>;
   updateOption(key: string, newValue: string): Promise<void>;
@@ -22,7 +21,6 @@ export interface DataStore {
   createTask(task: Task): Promise<void>;
   updateTask(task: Task): Promise<void>;
   setTaskStatus(id: number, status: Task["status"]): Promise<void>;
-  /** Moves the tasks to the collection and gives them their new position. */
   updateTasksOrder(
     collectionId: number,
     tasks: { id: number; task_order: number }[],

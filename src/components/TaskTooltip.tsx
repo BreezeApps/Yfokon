@@ -8,10 +8,6 @@ export type TaskTooltipHandle = {
   hide: () => void;
 };
 
-/**
- * Bubble showing the details of the hovered task. It holds its own state, driven through its ref, so
- * that following the mouse does not re-render the rest of the app.
- */
 export function TaskTooltip({ ref }: { ref: Ref<TaskTooltipHandle> }) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState<{

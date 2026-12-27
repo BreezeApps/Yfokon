@@ -14,7 +14,6 @@ afterAll(() => server?.stop());
 
 class Device {
   online = true;
-  /** Called once the server has answered, before the answer is applied. */
   during: (() => Promise<void>) | null = null;
   constructor(readonly db: TestDb, readonly data: DatabaseService, readonly api: Api) {}
 
@@ -52,7 +51,6 @@ class Device {
     return (await this.data.getAllTasks()).find((task) => task.names === name)!;
   }
 
-  /** Everything the user sees, without the ids of this device. */
   async view() {
     const boards = [];
     for (const board of await this.data.getAllBoards()) {
@@ -108,7 +106,6 @@ describe("devices and the real server", () => {
   test("a copy of the database file on another device just works", async () => {
     await pc.addTask(await pc.addList(), "Pain");
     await pc.sync();
-    // Same content, same uids, same cursor
     for (const table of ["boards", "collections", "tasks"]) {
       for (const row of await pc.db.select<any[]>(`SELECT * FROM ${table}`)) {
         const keys = Object.keys(row);
@@ -213,7 +210,6 @@ describe("devices and the real server", () => {
     await friend.sync();
     expect(await friend.view()).toEqual(await pc.view());
 
-    // Offline changes of a reader, undone at the next syncs
     const before = await pc.view();
     await friend.data.updateTask({ ...(await friend.task("Pain")), names: "Pirate" });
     await friend.data.removeTask((await friend.task("Lait")).id);
@@ -222,7 +218,6 @@ describe("devices and the real server", () => {
     expect(await friend.view()).toEqual(before);
     expect(await pc.view()).toEqual(before);
 
-    // The owner deletes the tab: it goes away everywhere
     await pc.data.removeBoard((await pc.data.getAllBoards())[0].id);
     for (const device of [pc, phone, friend]) await device.sync();
     expect(await friend.view()).toEqual([]);
@@ -277,10 +272,8 @@ describe("devices and the real server", () => {
   });
 
   test("devices always end up with the same data, whatever happens", async () => {
-    // Every change gets its own date, in the past so that the server never corrects it
     let clock = Date.now() - 10_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => ++clock);
-    // Reproducible: the seed is in the name of a failure
     let checked = 0;
     for (let seed = 1; seed <= 25; seed++) {
       let state = seed;
@@ -295,7 +288,6 @@ describe("devices and the real server", () => {
       const list = await devices[0].addList();
       for (let i = 0; i < 6; i++) await devices[0].addTask(list, `Depart ${i}`, i);
 
-      // Last value the user gave to each task, and the tasks they deleted
       const names = new Map<string, string | null>();
       const statuses = new Map<string, string>();
       const removed = new Set<string>();
@@ -304,7 +296,6 @@ describe("devices and the real server", () => {
         const boards = await data.getAllBoards();
         const lists = await data.getAllCollections();
         const tasks = await data.getAllTasks();
-        // Mostly changes on existing tasks: that is where devices contradict each other
         const action = pick([0, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 7]);
         if (action === 0) await data.createBoard({ id: 0, name: `B${step}`, color: null });
         else if (action === 1 && boards.length) {
@@ -337,7 +328,6 @@ describe("devices and the real server", () => {
         const device = pick(devices);
         if (random(3) > 0) await change(device, `${step}`);
         else {
-          // Half of the time, the user keeps working during the exchange
           device.during = random(2)
             ? async () => { for (let i = 0; i < 3; i++) await change(device, `${step}-${i}`); }
             : null;
@@ -358,7 +348,6 @@ describe("devices and the real server", () => {
       }
       expect((await new LocalSync(devices[0].db).collectChanges()).changes.tasks).toEqual([]);
     }
-    // Otherwise the scenarios deleted nearly everything, and checked nearly nothing
     expect(checked).toBeGreaterThan(100);
   });
 });

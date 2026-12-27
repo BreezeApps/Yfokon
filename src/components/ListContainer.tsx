@@ -12,10 +12,6 @@ import { TaskComp } from "./TaskComp";
 import { Task } from "@/lib/types/Task";
 import { type TaskTooltipHandle } from "./TaskTooltip";
 
-/**
- * The ListContainer component manages the display and interaction of collections
- * and tasks within a board, allowing for tasks to be created, updated, and marked as done.
- */
 export const ListContainer = memo(function ListContainer({
   dbService,
   board,
@@ -43,7 +39,6 @@ export const ListContainer = memo(function ListContainer({
 
   useEffect(() => {
     if (boardId === undefined) return;
-    // Ignore the result if another load started in the meantime
     let cancelled = false;
     const loadBoard = async () => {
       try {
@@ -71,7 +66,6 @@ export const ListContainer = memo(function ListContainer({
     list: Task[],
     newList: Task[],
   ) => {
-    // ReactSortable also calls this when mounting and on every click: only handle real moves
     if (
       list.length === newList.length &&
       list.every((task, i) => task.id === newList[i].id)

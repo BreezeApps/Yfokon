@@ -45,12 +45,10 @@ impl Server {
         self.send_as("a", body).unwrap()
     }
 
-    /// Everything the account holds, as a new device receives it.
     fn all(&mut self) -> SyncResponse {
         self.send(json!({}))
     }
 
-    /// Board b, lists l1 and l2, task t in l1. Every date is 100.
     fn filled() -> Self {
         let mut server = Self::new();
         server.send(json!({
@@ -223,7 +221,6 @@ fn accounts_never_see_each_other() {
     server.send_as("b", json!({ "deletions": [{ "kind": "board", "uid": "b" }] })).unwrap();
     server.send_as("b", json!({ "boards": [board("b", "A moi", 900)] })).unwrap();
     assert_eq!(server.all().boards[0].name, "Maison");
-    // The list of another account is not a valid parent
     assert!(matches!(
         server.send_as("b", json!({ "tasks": [task("x", "l1", json!({}))] })),
         Err(SyncError::Invalid(_))
@@ -237,7 +234,6 @@ fn another_history_asks_for_a_full_sync_and_changes_nothing() {
     for body in [
         json!({ "epoch": "autre", "cursor": 1, "boards": [board("b", "Non", 900)] }),
         json!({ "epoch": all.epoch, "cursor": all.cursor + 1, "boards": [board("b", "Non", 900)] }),
-        // Its list is unknown here: the device believes that the server has it
         json!({ "epoch": all.epoch, "cursor": 1, "tasks": [task("x", "inconnue", json!({}))] }),
     ] {
         let answer = server.send(body);
@@ -297,7 +293,6 @@ fn edits_are_kept_when_the_clock_of_the_server_goes_back() {
         (task_.names.as_deref(), task_.status.as_str(), task_.collection_uid.as_str()),
         (Some("Lait"), "done", "l2")
     );
-    // An older edit still loses
     let old = json!({ "boards": [board("b", "Ancien", 50)] });
     assert_eq!(server.send_at(boot, "a", old).unwrap().boards[0].name, "Travail");
 }

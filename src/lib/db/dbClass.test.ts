@@ -19,7 +19,6 @@ async function addTask(name: string, order = 0): Promise<number> {
   return (await db.select<{ id: number }[]>("SELECT MAX(id) AS id FROM tasks"))[0].id;
 }
 
-/** Puts the dates in the past and marks everything as synced, to see what a change does. */
 function settle() {
   db.raw.exec(`
     UPDATE boards SET content_at = 1000, dirty = 0;

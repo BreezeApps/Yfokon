@@ -11,7 +11,6 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
 
-    // Keep the web page clear of the system bars, the camera cutout and the keyboard
     ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(android.R.id.content)) { view, insets ->
       val bars = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or
@@ -25,7 +24,6 @@ class MainActivity : TauriActivity() {
 
   override fun onStop() {
     super.onStop()
-    // The tasks may have changed: update the home screen the user is going back to
     TasksWidget.refresh(this)
   }
 }

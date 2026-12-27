@@ -1,13 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
 import type { SqlDb } from "@/lib/db/sql";
 
-/** Real SQLite database in memory, with the same interface as Tauri's SQL plugin. */
 export class TestDb implements SqlDb {
   readonly raw = new DatabaseSync(":memory:");
-  /** Called before each write, to simulate a crash or a concurrent change. */
   beforeExecute: ((query: string) => void | Promise<void>) | null = null;
 
-  /** Values reach the plugin as JSON: dates become ISO texts. */
   private params(query: string, values: unknown[]): any[] {
     const plain = JSON.parse(JSON.stringify(values)) as any[];
     return /\?\d/.test(query)

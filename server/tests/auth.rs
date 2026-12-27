@@ -137,7 +137,6 @@ async fn removing_an_email_from_the_list_closes_the_access() {
     let server = TestServer::start().await;
     let cookie = server.login(EMAIL).await;
     let token = server.link(EMAIL, "PC").await;
-    // As if the server had restarted with another list
     server.state.db().execute("UPDATE accounts SET email = 'retire@exemple.fr'", []).unwrap();
     assert_eq!(server.get("/api/me", &cookie).await.status(), StatusCode::FORBIDDEN);
     assert_eq!(server.sync(&token, json!({})).await.status(), StatusCode::FORBIDDEN);

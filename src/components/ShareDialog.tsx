@@ -11,7 +11,6 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
-/** A choice between a few texts, translated from `Share_<value>`. */
 function Choice<T extends string>({
   label,
   values,
@@ -60,7 +59,6 @@ function Content({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("edit");
   const link = share?.link ?? null;
-  // Without a link yet, what the next one will allow
   const [access, setAccess] = useState<Access>("account");
   const [linkRole, setLinkRole] = useState<Role>("read");
   const [busy, setBusy] = useState(false);
@@ -94,7 +92,6 @@ function Content({
       await navigator.clipboard.writeText(url);
       setCopied(true);
     } catch (e) {
-      // The address stays selectable by hand
       console.warn("Failed to copy the link:", e);
     }
   }
@@ -217,7 +214,6 @@ function Content({
   );
 }
 
-/** Shares a board with people, or with a link. */
 export function ShareDialog({
   board,
   share,
@@ -226,10 +222,8 @@ export function ShareDialog({
   onClose,
   openSettings,
 }: {
-  /** `null` closes the dialog. */
   board: Board | null;
   share: Share | undefined;
-  /** `null` when the device is not linked to a server. */
   sharing: SharingActions | null;
   onChange: (share: Share) => void;
   onClose: () => void;

@@ -1,6 +1,3 @@
-//! The administration page: people, storage and useless statistics. It never shows what tasks say.
-//! Only in French, whatever the browser asks for.
-
 use std::sync::Arc;
 
 use axum::{
@@ -26,7 +23,6 @@ const MINUTE: i64 = 60 * 1000;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
-/// Asking for it in a handler keeps everybody else out.
 pub struct Admin;
 
 impl FromRequestParts<Arc<AppState>> for Admin {
@@ -37,7 +33,6 @@ impl FromRequestParts<Arc<AppState>> for Admin {
         state: &Arc<AppState>,
     ) -> Result<Self, Response> {
         match Credential::from_request_parts(parts, state).await {
-            // The token of a stolen device must not give the whole server
             Ok(credential)
                 if credential.is_session && state.config.is_admin(&credential.email) =>
             {
@@ -96,7 +91,6 @@ struct Person {
     email: String,
     last_used_at: Option<i64>,
     tasks: i64,
-    /// Bytes of text, without what the database adds around.
     size: i64,
 }
 
@@ -152,7 +146,6 @@ fn people(db: &Connection, state: &AppState) -> rusqlite::Result<String> {
         );
         items += &item(state, &allowed, &person.email, &details.join(" · "), &manage);
     }
-    // Those who have never logged in
     let mut waiting: Vec<&String> = (state.config.admin_emails.iter())
         .chain(&allowed)
         .filter(|email| !people.iter().any(|person| person.email.to_lowercase() == **email))
@@ -240,7 +233,6 @@ fn statistics(db: &Connection) -> rusqlite::Result<String> {
         let empty = "Pas encore de tâche.";
         return Ok(format!("<h2>{title}</h2><p>{empty}</p>"));
     }
-    // When tasks are the most often done: the hour, or the day of the week
     let favorite = |format: &str| {
         db.query_row(
             "SELECT CAST(strftime(?1, status_at / 1000, 'unixepoch', 'localtime') AS INTEGER) AS time
@@ -412,7 +404,6 @@ pub async fn delete(
     if form.confirm.as_deref() != Some("yes") {
         return Ok(problem(StatusCode::BAD_REQUEST, "Cochez la case pour confirmer la suppression."));
     }
-    // Everything else goes with the account
     let mut db = state.db();
     let tx = db.transaction()?;
     sharing::forget_owner(&tx, &id)?;
@@ -425,7 +416,6 @@ pub async fn delete(
 }
 
 pub async fn compact(_: Admin, State(state): State<Arc<AppState>>) -> Result<Redirect, ApiError> {
-    // In memory: the Docker image has no folder for temporary files
     blocking(move || {
         state
             .db()
@@ -460,7 +450,6 @@ pub async fn backup(
     Ok((headers, content))
 }
 
-/// Long work on the database, away from the threads that answer requests.
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, ApiError> {

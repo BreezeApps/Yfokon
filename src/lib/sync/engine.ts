@@ -8,7 +8,6 @@ import {
 
 export type SendChanges = (request: SyncRequest) => Promise<SyncResponse>;
 
-/** Whether the answer holds anything else than what was just sent. */
 function hasNews(sent: Changes, received: Changes): boolean {
   return (["boards", "collections", "tasks", "deletions"] as const).some((key) => {
     const known = new Map(sent[key].map((row) => [row.uid, row]));
@@ -22,15 +21,10 @@ function hasNews(sent: Changes, received: Changes): boolean {
   });
 }
 
-/**
- * Sends the local changes and applies those of the other devices.
- * @returns Whether the interface has something new to show.
- */
 export async function syncOnce(
   local: LocalSync,
   send: SendChanges,
 ): Promise<boolean> {
-  // Once normally, twice when the server asks to start again
   for (let attempt = 0; attempt < 2; attempt++) {
     const state = await local.getState();
     if (!state) return false;

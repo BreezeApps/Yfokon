@@ -4,7 +4,6 @@ const HIDDEN_PERIOD = 300_000;
 
 type Timer = ReturnType<typeof setTimeout>;
 
-/** Decides when to sync, and never runs two syncs at the same time. */
 export class Scheduler {
   private visible = true;
   private running = false;
@@ -28,12 +27,10 @@ export class Scheduler {
     this.changeTimer = undefined;
   }
 
-  /** Whether a change has not been sent yet. */
   get isWaiting(): boolean {
     return this.changeTimer !== undefined || this.runAgain;
   }
 
-  /** The user changed something here: wait a little for what may follow. */
   changed() {
     if (this.stopped) return;
     clearTimeout(this.changeTimer);
@@ -43,7 +40,6 @@ export class Scheduler {
   setVisible(visible: boolean) {
     if (this.stopped || visible === this.visible) return;
     this.visible = visible;
-    // In the background, mobile systems may stop the app at any time: send what is waiting
     if (visible || this.changeTimer !== undefined) this.now();
     else this.plan();
   }

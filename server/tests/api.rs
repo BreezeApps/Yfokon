@@ -56,7 +56,6 @@ async fn devices_recover_after_a_restore() {
     maintenance::backup(server.dir.path(), &file).unwrap();
     assert!(maintenance::backup(server.dir.path(), &file).is_err(), "must not overwrite");
 
-    // Linked then revoked after the backup, or only revoked: must not come back
     let revoked = server.link(EMAIL, "Perdu").await;
     server.state.db().execute("DELETE FROM credentials WHERE name = 'Perdu'", []).unwrap();
     server.sync(&pc, json!({ "boards": [board("Apres", 2)] })).await;

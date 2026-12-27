@@ -1,9 +1,3 @@
-//! Remembers where the window was.
-//!
-//! The window-state plugin handles the size, but loses the position: it moves the window while it
-//! still has its default size, so the window manager may push it elsewhere, and it forgets where a
-//! maximized window was before.
-
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -14,8 +8,6 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, Runtim
 const FILE: &str = "window-position.json";
 const WINDOW: &str = "main";
 
-/// Maximizing moves the window to the corner of the screen, sometimes before it is reported as
-/// maximized: a position only counts once the window has stayed there.
 const SETTLED: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,7 +32,6 @@ impl Tracker {
         self.latest = Some((position, now));
     }
 
-    /// The window is maximized, minimized or in full screen: its latest position is not one to keep.
     fn discard_latest(&mut self) {
         self.latest = None;
     }
@@ -50,7 +41,6 @@ impl Tracker {
     }
 }
 
-/// Whether enough of the window's top is on a screen to see it and drag it.
 fn reachable(window: Position, width: u32, screen: Position, size: PhysicalSize<u32>) -> bool {
     const MARGIN: i32 = 50;
     let right = window.x + width as i32;
@@ -80,8 +70,6 @@ fn save<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
-/// Places the window, which tauri.conf.json creates hidden, then shows it. To call once the
-/// window-state plugin has restored the size.
 pub fn restore_and_show<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let Some(window) = app.get_webview_window(WINDOW) else {
         return Ok(());
@@ -161,7 +149,6 @@ mod tests {
     fn maximizing_does_not_replace_the_position() {
         let (mut tracker, start) = (Tracker::default(), Instant::now());
         tracker.moved(A, start);
-        // KWin and Muffin report the corner twice, before the window is known to be maximized
         tracker.moved(CORNER, after(start, 2000));
         tracker.moved(CORNER, after(start, 2010));
         tracker.discard_latest();
@@ -183,7 +170,6 @@ mod tests {
         assert!(reachable(A, 800, CORNER, size));
         assert!(reachable(Position { x: -700, y: 0 }, 800, CORNER, size));
         assert!(reachable(Position { x: 2480, y: 201 }, 800, second, size));
-        // The second screen was unplugged, or the title bar would be out of sight
         assert!(!reachable(Position { x: 2480, y: 201 }, 800, CORNER, size));
         assert!(!reachable(Position { x: 100, y: 1070 }, 800, CORNER, size));
         assert!(!reachable(Position { x: 100, y: -40 }, 800, CORNER, size));
