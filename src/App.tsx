@@ -34,18 +34,6 @@ function displayTaskMenu(event: React.MouseEvent, task_id: number) {
   contextMenu.show({ id: "task-menu", props: { task_id }, event });
 }
 
-/**
- * The `App` function in this TypeScript React component manages the state and functionality for task
- * management, including handling board, collection, and task operations, displaying menus,
- * and managing modals and context menus.
- * @param e - The `App` component you provided is quite extensive and includes various functionalities
- * related to managing boards, collections, and tasks. The parameters passed to the `App` component are
- * as follows:
- * @param {number} boardId - The `boardId` parameter is used to identify a specific board within the
- * application. It is a number that represents the unique identifier of a board. This identifier is
- * used to perform operations related to that specific board, such as updating its information,
- * deleting it, or displaying its content.
- */
 function App({
   dbService,
   reloadDb,
@@ -162,11 +150,6 @@ function App({
         color: board?.color ?? undefined,
       });
       setShowModal(true);
-      // return (
-      //   <ModalForm type="board" onCreate={handleModifyBoard} previousData={board} open={showModal} setOpen={setShowModal} />
-      // )
-      // setEditBoardInfo({ id: boardId, name: board?.name === undefined ? "" : board.name });
-      // setShowModal(true);
     } else if (id === "share") {
       setSharedBoard(allBoards.find((board) => board.id === boardId) ?? null);
     } else if (id === "delete") {
@@ -316,7 +299,6 @@ function App({
       if (cancelled) return;
       setAllBoards(boards);
       setIsEmpty(boards.length === 0);
-      // The current board may have been deleted, or belong to another database
       if (boards.length > 0 && !boards.some(({ id }) => id === currentBoard)) {
         setCurrentBoard(boards[0].id);
       }
@@ -327,7 +309,6 @@ function App({
     };
   }, [dbService, reloadKey]);
 
-  // Every change to the tasks or the settings goes through reload()
   useEffect(() => {
     notifications?.update(dbService);
   }, [dbService, reloadKey]);
@@ -350,11 +331,6 @@ function App({
           onSaved={reload}
           syncSettings={sync.settings}
         />
-        {/* <CalendarPage
-          show={showCalendar}
-          setShow={setShowCalendar}
-          events={events}
-        /> */}
       </ErrorBoundary>
       <div
         id="one-step"

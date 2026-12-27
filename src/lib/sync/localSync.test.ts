@@ -33,7 +33,6 @@ beforeEach(async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   db = new TestDb();
   service = await DatabaseService.open(db);
-  // Linked to an account, and empty
   db.raw.exec("DELETE FROM boards; INSERT INTO sync_state (id, server_url, account_id) VALUES (1, 'https://s', 'a')");
   sync = new LocalSync(db);
 });
@@ -72,7 +71,6 @@ describe("applying changes", () => {
     await service.updateTask({ ...(await service.getTaskById(id))!, names: "Avant" });
     const sent = await sync.collectChanges();
     await service.setTaskStatus(id, "done");
-    // Meanwhile, the server answers with the row it received, moved by another device
     await sync.applyChanges(sent, answer({
       cursor: 2, tasks: [{ ...sent.changes.tasks[0], task_order: 7, position_at: 300 }],
     }));
@@ -191,7 +189,6 @@ test("a big first sync does not block the database for long", async () => {
   expect(collected.changes.tasks.length).toBe(5000);
   const start = performance.now();
   await sync.applyChanges(collected, answer());
-  // Other writes fail after 5 s. This took 3 s on a PC when it was quadratic, now a few ms
   expect(performance.now() - start).toBeLessThan(1000);
   expect((await sync.collectChanges()).changes.tasks).toEqual([]);
 });

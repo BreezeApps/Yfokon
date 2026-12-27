@@ -27,7 +27,6 @@ export function DateTimePicker12h({
   const handleDateSelect = (selectedDate: Date | undefined) => {
     if (selectedDate) {
       const newDate = new Date(selectedDate);
-      // The calendar returns midnight: keep the time already chosen
       if (date) newDate.setHours(date.getHours(), date.getMinutes());
       onChange(newDate);
     }

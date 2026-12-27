@@ -23,7 +23,7 @@ export function AboutPage({ show, setShow }: props) {
   useBackButton(show, () => setShow(false));
 
   useEffect(() => {
-    if (!show) return; // Only fetch version when modal is shown
+    if (!show) return;
 
     const getVersionAsync = async () => {
       try {
@@ -47,7 +47,6 @@ export function AboutPage({ show, setShow }: props) {
     }
   }, [i18n.language])
 
-  // Memoize icon size to avoid recalculation
   const iconSize = useMemo(() => ({
     sm: 16,
     md: 18,
@@ -66,7 +65,6 @@ export function AboutPage({ show, setShow }: props) {
         className="rounded-lg bg-white dark:bg-gray-900 shadow-2xl w-full max-w-sm sm:max-w-md lg:max-w-2xl overflow-hidden max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="bg-linear-to-r from-purple-600 to-purple-700 dark:from-purple-900 dark:to-purple-950 p-4 sm:p-6 md:p-8 relative shrink-0">
           <button
             onClick={() => setShow(false)}
@@ -81,9 +79,7 @@ export function AboutPage({ show, setShow }: props) {
           <p className="text-purple-100 text-xs sm:text-sm mt-1.5 sm:mt-2">Yfokon</p>
         </div>
 
-        {/* Content - Scrollable */}
         <div className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6 md:space-y-8 overflow-y-auto flex-1">
-          {/* Version */}
           <div className="flex items-start sm:items-center gap-3 sm:gap-4 pb-4 sm:pb-5 md:pb-6 border-b border-gray-200 dark:border-gray-700">
             <Code size={iconSize.lg} className="text-purple-600 dark:text-purple-400 shrink-0 mt-0.5 sm:mt-0" />
             <div className="min-w-0 flex-1">
@@ -94,7 +90,6 @@ export function AboutPage({ show, setShow }: props) {
             </div>
           </div>
 
-          {/* Build Date */}
           <div className="flex items-start sm:items-center gap-3 sm:gap-4 pb-4 sm:pb-5 md:pb-6 border-b border-gray-200 dark:border-gray-700">
             <Calendar size={iconSize.lg} className="text-purple-600 dark:text-purple-400 shrink-0 mt-0.5 sm:mt-0" />
             <div className="min-w-0 flex-1">
@@ -105,7 +100,6 @@ export function AboutPage({ show, setShow }: props) {
             </div>
           </div>
 
-          {/* Creator */}
           <div className="flex items-start sm:items-center gap-3 sm:gap-4 pb-4 sm:pb-5 md:pb-6 border-b border-gray-200 dark:border-gray-700">
             <User size={iconSize.lg} className="text-purple-600 dark:text-purple-400 shrink-0 mt-0.5 sm:mt-0" />
             <div className="min-w-0 flex-1">
@@ -114,7 +108,6 @@ export function AboutPage({ show, setShow }: props) {
             </div>
           </div>
 
-          {/* Email Section */}
           <div className="space-y-2.5 sm:space-y-3">
             <h3 className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wide">
               {t("Email")}
@@ -155,7 +148,6 @@ export function AboutPage({ show, setShow }: props) {
           </div>
         </div>
 
-        {/* Footer */}
         <div className="bg-gray-50 dark:bg-gray-800/50 px-4 sm:px-6 md:px-8 py-3 sm:py-4 flex justify-end gap-2 shrink-0 border-t border-gray-200 dark:border-gray-700">
           <Button
             onClick={() => setShow(false)}

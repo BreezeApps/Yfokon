@@ -1,4 +1,3 @@
-/** Same shapes as server/src/sync.rs. */
 export const PROTOCOL = 1;
 
 export type RemoteBoard = {

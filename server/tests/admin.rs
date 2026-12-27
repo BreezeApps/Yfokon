@@ -35,7 +35,6 @@ fn count(server: &TestServer, table: &str) -> i64 {
         .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0)).unwrap()
 }
 
-/// One board, one list, and the given tasks: (title, status, created_at, status_at).
 fn content(tasks: &[(&str, &str, i64, i64)]) -> Value {
     let tasks: Vec<Value> = tasks.iter().enumerate().map(|(i, (name, status, created, at))| {
         json!({ "uid": format!("t{i}"), "collection_uid": "l", "task_order": i, "names": name,
@@ -80,7 +79,6 @@ async fn others_are_refused_everywhere() {
     let account = format!("/admin/accounts/{id}");
     for path in ["/admin", account.as_str()] {
         assert_eq!(server.get(path, &user).await.status(), StatusCode::FORBIDDEN, "{path}");
-        // A stolen phone must not give the whole server
         assert_eq!(server.api(&device, path).await.status(), StatusCode::FORBIDDEN, "{path}");
     }
     let (delete, revoke) = (format!("{account}/delete"), format!("{account}/revoke"));
@@ -110,7 +108,6 @@ async fn access_is_given_and_removed_at_once() {
 
     send(&server, &admin, "/admin/disallow", &[("email", FRIEND)]).await;
     assert_eq!(server.api(&phone, "/api/me").await.status(), StatusCode::FORBIDDEN);
-    // Their account remains, so that its data can still be deleted
     assert!(html(&server, &admin, "/admin").await.contains(FRIEND));
 }
 
@@ -123,7 +120,6 @@ async fn an_administrator_cannot_be_removed() {
     server.login(ADMIN).await;
 }
 
-/// ALLOWED_EMAILS existed before the administration page.
 #[tokio::test]
 async fn only_administrators_are_allowed_by_the_configuration() {
     let server = TestServer::start_with(&[("ALLOWED_EMAILS", FRIEND)]).await;
@@ -219,14 +215,12 @@ async fn the_downloaded_backup_can_be_restored() {
     let tasks: i64 = db::open(&db::path_in(other.path())).unwrap()
         .query_row("SELECT count(*) FROM tasks", [], |row| row.get(0)).unwrap();
     assert_eq!(tasks, 1);
-    // Nothing is left behind on the server
     let left: Vec<_> = std::fs::read_dir(server.dir.path()).unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .filter(|name| !name.starts_with("yfokon-server.db")).collect();
     assert!(left.is_empty(), "{left:?}");
 }
 
-/// In the time zone of the machine, like the server.
 fn date(format: &str, at: i64) -> String {
     let output = std::process::Command::new("date")
         .args(["-d", &format!("@{}", at / 1000), format]).env("LC_ALL", "C").output().unwrap();
@@ -258,7 +252,6 @@ async fn useless_statistics_are_exact() {
     }
 }
 
-/// Makes the database look like the one of the first version.
 fn downgrade(file: &std::path::Path) {
     Connection::open(file).unwrap()
         .execute_batch("DROP TABLE allowed_emails; DROP TABLE shares; DROP TABLE share_links;
@@ -286,7 +279,6 @@ fn a_database_of_the_first_version_keeps_its_data() {
     let conn = db::open(&file).unwrap();
     assert_eq!(db::epoch(&conn).unwrap(), epoch);
     check(conn);
-    // Old backups too
     maintenance::restore(dir.path(), &backup).unwrap();
     check(Connection::open(&file).unwrap());
 }

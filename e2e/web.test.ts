@@ -138,7 +138,6 @@ describe("web data", () => {
     await web.refresh();
     expect((await web.getTasksByBoard(board))[0].status).toBe("done");
 
-    // The link no longer allows changes: the page shows what the server kept
     await owner.setLink(uid!, "public", "read");
     await visitor.setTaskStatus(task.id, "pending");
     expect((await visitor.getTaskById(task.id))!.status).toBe("done");

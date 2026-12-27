@@ -1,5 +1,3 @@
-//! Browser sessions and linked devices.
-
 use std::sync::Arc;
 
 use axum::{
@@ -12,12 +10,10 @@ use crate::{AppState, config::Config, error::ApiError, hash_token, now_ms, rando
 
 const SESSION_LIFE: i64 = 30 * 24 * 3600 * 1000;
 
-/// Who sends the request. Asking for it in a handler makes the login mandatory.
 pub struct Credential {
     pub id: String,
     pub account_id: String,
     pub email: String,
-    /// From a browser, and not from a linked device.
     pub is_session: bool,
 }
 
@@ -44,7 +40,6 @@ impl FromRequestParts<Arc<AppState>> for Credential {
         if !state.is_allowed(&credential.email)? {
             return Err(ApiError::FORBIDDEN);
         }
-        // Browsers send the cookie by themselves: another site must not be able to use it
         if kind == "session" && !parts.method.is_safe() {
             let origin = parts.headers.get(header::ORIGIN).and_then(|value| value.to_str().ok());
             if origin != Some(&state.config.public_url) {
@@ -74,7 +69,6 @@ fn find(db: &Connection, kind: &str, token: &str) -> rusqlite::Result<Option<Cre
         )
         .optional()?;
     if let Some(credential) = &found {
-        // Once a minute is precise enough
         db.execute(
             "UPDATE credentials SET last_used_at = ?1 WHERE id = ?2 AND last_used_at < ?1 - 60000",
             params![now, credential.id],
@@ -83,7 +77,6 @@ fn find(db: &Connection, kind: &str, token: &str) -> rusqlite::Result<Option<Cre
     Ok(found)
 }
 
-/// Returns the token, which is not kept anywhere else.
 pub fn create(
     db: &Connection,
     account_id: &str,
@@ -106,13 +99,11 @@ pub fn session_cookie(config: &Config, token: &str) -> String {
     write_cookie(config, "session", token, SESSION_LIFE / 1000)
 }
 
-/// Over HTTPS, the prefix makes browsers refuse a cookie set by a neighbouring subdomain.
 pub fn cookie_name(config: &Config, name: &str) -> String {
     let prefix = if config.is_https() { "__Host-" } else { "" };
     format!("{prefix}yfokon_{name}")
 }
 
-/// An age of 0 deletes the cookie.
 pub fn write_cookie(config: &Config, name: &str, value: &str, max_age: i64) -> String {
     let secure = if config.is_https() { "; Secure" } else { "" };
     let name = cookie_name(config, name);

@@ -13,10 +13,6 @@ import { getConfig, setConfig } from "./config";
 import { isMobile } from "@/lib/platform";
 import { flushSync } from "./sync";
 
-/**
- * The `Root` component applies the saved preferences, shows the first start screen when no database
- * has been configured yet, opens the database, and saves the current board when the window closes.
- */
 export function Root() {
   const [dbService, setDbService] = useState<DatabaseService | null>(null);
   const [currentBoard, setCurrentBoard] = useState<number>(1);
@@ -28,7 +24,6 @@ export function Root() {
 
   useEffect(() => {
     latest.current = { dbService, currentBoard };
-    // Mobile systems kill apps without warning: do not wait for the window to close
     if (dbService) setConfig("lastOpenBoard", currentBoard.toString());
   }, [dbService, currentBoard]);
 
@@ -63,7 +58,6 @@ export function Root() {
   }
 
   useEffect(() => {
-    // StrictMode runs effects twice in development: never open the database twice
     if (started.current) return;
     started.current = true;
     init().catch((e) => setError(String(e)));

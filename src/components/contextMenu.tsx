@@ -2,9 +2,7 @@ import { Item, Menu } from "react-contexify";
 import { useTranslation } from "react-i18next";
 import type { Role } from "@/lib/sync/sharing";
 
-/* The `ContextMenu` function is a React functional component that defines a context menu with
-different options for boards, collections, and tasks. */
-function ContextMenu({ roleOf, readOnly, isGuest, handleBoardItemClick, handleCollectionItemClick, handleTaskItemClick } : { roleOf: (boardId: number) => Role | "owner"; /** For the lists and tasks of the open board. */ readOnly: boolean; isGuest: boolean; handleBoardItemClick: (e: any) => void; handleCollectionItemClick: (e: any) => void, handleTaskItemClick: (e: any) => void }) {
+function ContextMenu({ roleOf, readOnly, isGuest, handleBoardItemClick, handleCollectionItemClick, handleTaskItemClick } : { roleOf: (boardId: number) => Role | "owner"; readOnly: boolean; isGuest: boolean; handleBoardItemClick: (e: any) => void; handleCollectionItemClick: (e: any) => void, handleTaskItemClick: (e: any) => void }) {
   const { t } = useTranslation();
   return (
     <>

@@ -15,7 +15,6 @@ async function freePort(): Promise<number> {
   });
 }
 
-/** The real server, without its SSO: accounts and tokens are written directly in its database. */
 export class RealServer {
   private constructor(
     readonly url: string,
@@ -74,7 +73,6 @@ export class RealServer {
     return token;
   }
 
-  /** What restoring a backup does. */
   renewEpoch() {
     this.db((db) => db.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").run(randomBytes(8).toString("hex")));
   }

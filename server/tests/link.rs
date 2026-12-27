@@ -24,7 +24,6 @@ async fn a_device_is_linked_after_confirmation_and_only_once() {
     assert_eq!(link["url"], format!("{}/link?id={id}", server.url));
     assert_eq!(ask_token(&server, &link).await.0, StatusCode::ACCEPTED);
 
-    // Without a session, the page goes through the SSO and comes back
     let page = server.get(&format!("/link?id={id}"), "").await;
     let answer = server.login_answer(&location(&page), User::new(EMAIL)).await;
     assert_eq!(location(&answer), format!("/link?id={id}"));
@@ -34,7 +33,6 @@ async fn a_device_is_linked_after_confirmation_and_only_once() {
     let html = page.text().await.unwrap();
     assert!(html.contains(code) && html.contains("Téléphone &lt;b&gt;"), "{html}");
 
-    // Looking at the page is not confirming
     assert_eq!(ask_token(&server, &link).await.0, StatusCode::ACCEPTED);
     assert_eq!(server.confirm(&cookie, id).await.status(), StatusCode::OK);
 
@@ -132,14 +130,12 @@ async fn the_browser_gives_the_hand_back_to_the_app() {
         assert!(link["code"].is_null());
         let id = link["id"].as_str().unwrap();
         let page = server.get(&format!("/link?id={id}"), &cookie).await;
-        // Mobile browsers need a tap
         assert_eq!(page.headers().contains_key(header::REFRESH), return_to != "app");
         let html = page.text().await.unwrap().replace("&amp;", "&");
         let url = html.split("href=\"").nth(1).unwrap().split('"').next().unwrap();
         assert!(url.starts_with(start), "{url}");
         let grant = &query(url)["grant"];
 
-        // Whoever started the request gets nothing without what the browser received
         assert_eq!(ask_token(&server, &link).await.0, StatusCode::NOT_FOUND);
         let ask = |secret: &Value, grant: &str| {
             server.post("/api/link/token", json!({ "id": id, "secret": secret, "grant": grant }))

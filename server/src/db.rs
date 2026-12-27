@@ -4,7 +4,6 @@ use rusqlite::{Connection, OptionalExtension};
 
 use crate::random_token;
 
-/// Deleted rows stay as markers without any content, so that every device learns about the deletion.
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE accounts (
@@ -87,13 +86,10 @@ CREATE TABLE tasks (
 CREATE INDEX tasks_collection ON tasks (account_id, collection_uid);
 ";
 
-/// Addresses allowed from the administration page, in lowercase.
 const ALLOWED_EMAILS: &str = "
 CREATE TABLE allowed_emails (email TEXT PRIMARY KEY, added_at INTEGER NOT NULL);
 ";
 
-/// Each member has a copy of the shared board in their own account: sharing.rs keeps them the same.
-/// A share without an account waits for the person to log in.
 const SHARING: &str = "
 CREATE TABLE shares (
   owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -135,7 +131,6 @@ fn prepare(mut conn: Connection) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
-/// Creates the tables, or adds those that an older version did not have.
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if version >= VERSION {
@@ -154,7 +149,6 @@ pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     tx.commit()
 }
 
-/// The epoch names the history of this database: devices start again when it changes.
 pub fn epoch(conn: &Connection) -> rusqlite::Result<String> {
     Ok(conn
         .query_row("SELECT value FROM meta WHERE key = 'epoch'", [], |row| row.get(0))
@@ -174,7 +168,6 @@ pub fn path_in(data_dir: &Path) -> std::path::PathBuf {
     data_dir.join("yfokon-server.db")
 }
 
-/// Whether the file is a database of this server, in a version it can read.
 pub fn is_ours(conn: &Connection) -> bool {
     let version = conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
     version.is_ok_and(|version| (1..=VERSION).contains(&version))

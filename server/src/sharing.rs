@@ -1,6 +1,3 @@
-//! Shared boards. The copy of the owner is the reference: the changes of the others are applied to
-//! it, then every member gets the result in their own account. Devices sync as if nothing happened.
-
 use std::sync::Arc;
 
 use axum::{
@@ -43,7 +40,6 @@ impl Role {
     }
 }
 
-/// Who may open a link: anyone, or only the people with an account on this server.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Access {
@@ -51,9 +47,6 @@ pub enum Access {
     Account,
 }
 
-/* ==================== COPIES ==================== */
-
-/// Applies to the owner's board what the request changes in it, and ignores everything else.
 pub(crate) fn apply(
     tx: &Transaction,
     owner: &str,
@@ -69,7 +62,6 @@ pub(crate) fn apply(
         merger.board(changed)?;
     }
     for list in request.collections.iter().filter(|list| list.board_uid == board) {
-        // Never touch the other boards of the owner, whatever the uids sent
         if board_of(tx, "collection", owner, &list.uid)?.is_none_or(|found| found == board) {
             merger.collection(list)?;
         }
@@ -99,7 +91,6 @@ fn is_live(db: &Connection, account: &str, board: &str) -> rusqlite::Result<bool
     )
 }
 
-/// The board of a list or a task, even deleted. `None` when the item is unknown.
 fn board_of(
     tx: &Transaction,
     kind: &str,
@@ -116,7 +107,6 @@ fn board_of(
     tx.prepare_cached(query)?.query_row([account, uid], |row| row.get(0)).optional()
 }
 
-/// After the changes of an account: updates the shared boards it takes part in.
 pub(crate) fn spread(
     tx: &Transaction,
     account: &str,
@@ -136,7 +126,6 @@ pub(crate) fn spread(
         .collect::<Result<_, _>>()?;
     for (owner, board, role) in joined {
         if !is_live(tx, account, &board)? {
-            // Deleting a board shared by someone else only means leaving it
             tx.execute(
                 "DELETE FROM shares WHERE owner_id = ?1 AND board_uid = ?2 AND account_id = ?3",
                 [&owner, &board, account],
@@ -181,8 +170,6 @@ pub(crate) fn copy_to_members(tx: &Transaction, owner: &str, board: &str) -> rus
     Ok(())
 }
 
-/// Makes the board of the member identical to the one of the owner. Only the rows that differ get a
-/// new revision. An item of the member outside this board is never touched, even with the same uid.
 fn copy(tx: &Transaction, owner: &str, board: &str, member: &str) -> rusqlite::Result<()> {
     const QUERIES: [&str; 5] = [
         "INSERT INTO boards (account_id, uid, rev, deleted, name, color, created_at, content_at)
@@ -242,7 +229,6 @@ fn copy(tx: &Transaction, owner: &str, board: &str, member: &str) -> rusqlite::R
     let mut changed = 0;
     for query in QUERIES {
         let mut statement = tx.prepare_cached(query)?;
-        // SQLite refuses the names that a query does not use
         for (name, value) in named_params! {
             ":owner": owner, ":member": member, ":board": board, ":rev": rev,
         } {
@@ -258,7 +244,6 @@ fn copy(tx: &Transaction, owner: &str, board: &str, member: &str) -> rusqlite::R
     Ok(())
 }
 
-/// Deletes the copy of a member.
 fn remove_copy(tx: &Transaction, member: &str, board: &str) -> Result<(), SyncError> {
     let mut merger = Merger::new(tx, member, now_ms())?;
     merger.delete("board", board)?;
@@ -266,7 +251,6 @@ fn remove_copy(tx: &Transaction, member: &str, board: &str) -> Result<(), SyncEr
     Ok(())
 }
 
-/// Ends the sharing of a board: the members lose their copy.
 fn stop(tx: &Transaction, owner: &str, board: &str) -> Result<(), SyncError> {
     for member in members(tx, owner, board)? {
         remove_copy(tx, &member, board)?;
@@ -280,7 +264,6 @@ fn stop(tx: &Transaction, owner: &str, board: &str) -> Result<(), SyncError> {
     Ok(())
 }
 
-/// Before an account is deleted: its boards go away from the other accounts too.
 pub fn forget_owner(tx: &Transaction, owner: &str) -> Result<(), SyncError> {
     let boards: Vec<String> = tx
         .prepare("SELECT DISTINCT board_uid FROM shares WHERE owner_id = ?1")?
@@ -292,7 +275,6 @@ pub fn forget_owner(tx: &Transaction, owner: &str) -> Result<(), SyncError> {
     Ok(())
 }
 
-/// The sharing in force before a restore: what was stopped since the backup must not come back.
 pub struct Kept {
     links: String,
     shares: String,
@@ -331,7 +313,6 @@ impl Kept {
     }
 }
 
-/// At login: gives the boards shared with this address before the account existed.
 pub fn claim(db: &mut Connection, account: &str, email: &str) -> rusqlite::Result<()> {
     let tx = db.transaction()?;
     let waiting: Vec<(String, String, String)> = tx
@@ -369,15 +350,11 @@ fn normalize(email: &str) -> String {
     email.trim().to_lowercase()
 }
 
-/* ==================== THE OWNER ==================== */
-
 const NOT_SHAREABLE: ApiError = ApiError(StatusCode::NOT_FOUND, "not_found");
-/// The person has no access to this server: only a public link can reach them.
 const UNKNOWN_PERSON: ApiError = ApiError(StatusCode::UNPROCESSABLE_ENTITY, "unknown_person");
 const OWN_BOARD: ApiError = ApiError(StatusCode::CONFLICT, "already_there");
 const TOO_MANY_MEMBERS: ApiError = ApiError(StatusCode::CONFLICT, "too_many_members");
 
-/// What the owner sees of the sharing of a board.
 fn describe(db: &Connection, state: &AppState, owner: &str, board: &str) -> rusqlite::Result<Value> {
     let members = db
         .prepare_cached(
@@ -397,7 +374,6 @@ fn describe(db: &Connection, state: &AppState, owner: &str, board: &str) -> rusq
             "SELECT token, access, role FROM share_links WHERE owner_id = ?1 AND board_uid = ?2",
         )?
         .query_row([owner, board], |row| {
-            // After the #, browsers never send the token: it stays out of the logs of the proxy
             let url = format!("{}/#share={}", state.config.public_url, row.get::<_, String>(0)?);
             Ok(json!({
                 "url": url,
@@ -411,7 +387,6 @@ fn describe(db: &Connection, state: &AppState, owner: &str, board: &str) -> rusq
     }))
 }
 
-/// Every shared board of the account: those it shares, and those it received.
 pub async fn list(
     State(state): State<Arc<AppState>>,
     credential: Credential,
@@ -446,7 +421,6 @@ pub async fn list(
     Ok(Json(shares.into()))
 }
 
-/// The board must belong to the account: a member cannot share it further.
 fn check_owner(db: &Connection, account: &str, board: &str) -> Result<(), ApiError> {
     let received: bool = db.query_row(
         "SELECT EXISTS (SELECT 1 FROM shares WHERE account_id = ?1 AND board_uid = ?2)",
@@ -465,7 +439,6 @@ fn check_owner(db: &Connection, account: &str, board: &str) -> Result<(), ApiErr
 #[derive(Deserialize)]
 pub struct Member {
     email: String,
-    /// `null` removes the person.
     role: Option<Role>,
 }
 
@@ -518,7 +491,6 @@ pub async fn set_member(
     Ok(Json(answer))
 }
 
-/// Adds a member, or changes their role.
 fn add(
     tx: &Transaction,
     owner: &str,
@@ -527,7 +499,6 @@ fn add(
     account: Option<&str>,
     role: Role,
 ) -> Result<(), ApiError> {
-    // Someone who joined with a link may have changed their address since
     if let Some(account) = account {
         let updated = tx.execute(
             "UPDATE shares SET role = ?4 WHERE owner_id = ?1 AND board_uid = ?2 AND account_id = ?3",
@@ -536,7 +507,6 @@ fn add(
         if updated > 0 {
             return Ok(());
         }
-        // Their own board, from a copied database: replacing it could lose tasks
         if is_live(tx, account, board)? {
             return Err(OWN_BOARD);
         }
@@ -566,7 +536,6 @@ pub struct LinkOptions {
     role: Role,
 }
 
-/// Creates the link of the board, or changes what it allows without changing its address.
 pub async fn set_link(
     State(state): State<Arc<AppState>>,
     credential: Credential,
@@ -600,8 +569,6 @@ pub async fn remove_link(
     )?;
     Ok(Json(describe(&db, &state, owner, &board)?))
 }
-
-/* ==================== THOSE WHO RECEIVE A LINK ==================== */
 
 #[derive(Deserialize)]
 pub struct LinkToken {
@@ -639,11 +606,9 @@ fn find_link(state: &AppState, token: &str) -> Result<Link, ApiError> {
         )
         .optional()?;
     let (link, owner_email) = found.ok_or(ApiError::NOT_FOUND)?;
-    // The links of someone who lost their access stop working with them
     if state.is_allowed(&owner_email)? { Ok(link) } else { Err(ApiError::NOT_FOUND) }
 }
 
-/// What a link gives access to.
 pub async fn open(
     State(state): State<Arc<AppState>>,
     ClientIp(ip): ClientIp,
@@ -673,7 +638,6 @@ pub async fn open(
     })))
 }
 
-/// Adds the board to those of the account.
 pub async fn join(
     State(state): State<Arc<AppState>>,
     credential: Credential,
@@ -697,7 +661,6 @@ pub struct GuestRequest {
     request: SyncRequest,
 }
 
-/// Syncs the board of a public link, without any account.
 pub async fn sync(
     State(state): State<Arc<AppState>>,
     ClientIp(ip): ClientIp,

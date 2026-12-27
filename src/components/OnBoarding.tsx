@@ -7,10 +7,6 @@ interface State {
   steps: Step[];
 }
 
-/**
- * The `OnBoarding` function in sets up a guided tour using Joyride with customizable
- * steps and callbacks.
- */
 export function OnBoarding({
   dbService,
   run,
@@ -70,7 +66,6 @@ export function OnBoarding({
       setRun(false);
       await dbService.updateOption("firstStart", "false");
     }
-    // console.log(type, data);
   };
 
   return (
@@ -104,7 +99,6 @@ export function OnBoarding({
             color: "white",
           },
           options: {
-            /* zIndex: 10000, */
           },
           spotlight: {
             background: 'rgba(255, 255, 255, 0.01)',

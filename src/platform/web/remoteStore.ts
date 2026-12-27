@@ -20,7 +20,6 @@ function newUid(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Always after the previous date, even if another device has a clock ahead of this one. */
 const nextDate = (previous: number) => Math.max(Date.now(), previous + 1);
 
 function sorted<T extends { uid: string }>(rows: Iterable<T>, key: (row: T) => number): T[] {
@@ -29,20 +28,14 @@ function sorted<T extends { uid: string }>(rows: Iterable<T>, key: (row: T) => n
 
 const toIso = (date: Date | string | null) => (date ? new Date(date).toISOString() : null);
 
-/**
- * The data of the account, in memory. A change first goes to the server, and only shows up here once
- * it is accepted: what the page displays is always saved.
- */
 export class RemoteStore implements DataStore {
   private boards = new Map<string, RemoteBoard>();
   private collections = new Map<string, RemoteCollection>();
   private tasks = new Map<string, RemoteTask>();
   private epoch = "";
   private cursor = 0;
-  /** The interface uses numbers: each uid gets its own for as long as the page is open. */
   private ids = new Map<string, number>();
   private uids = new Map<number, string>();
-  /** One request at a time, so that the cursor only goes forward. */
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -50,7 +43,6 @@ export class RemoteStore implements DataStore {
     private onFailure: (reason: FailureReason) => void,
   ) {}
 
-  /** Fetches what changed elsewhere. Returns whether there is something new to show. */
   refresh(): Promise<boolean> {
     return this.enqueue(() => this.exchange(NOTHING));
   }
@@ -76,7 +68,6 @@ export class RemoteStore implements DataStore {
         return (["boards", "collections", "tasks", "deletions"] as const)
           .some((key) => response[key].length > 0);
       }
-      // The server has another history: read everything again, then send the change
       this.boards.clear();
       this.collections.clear();
       this.tasks.clear();
@@ -87,7 +78,6 @@ export class RemoteStore implements DataStore {
     throw new ApiFailure("server", "The server keeps asking to start again");
   }
 
-  /** @param makeChanges - Called when its turn comes, to start from the latest data. */
   private async send(makeChanges: () => Partial<Changes> | null) {
     try {
       await this.enqueue(async () => {
@@ -110,7 +100,6 @@ export class RemoteStore implements DataStore {
     return id;
   }
 
-  /** The id is only valid while the page is open: this is what can be remembered. */
   uidOf(id: number): string | null {
     return this.uids.get(id) ?? null;
   }
@@ -124,7 +113,6 @@ export class RemoteStore implements DataStore {
     return { created_at: nextDate(last), now: Date.now() };
   }
 
-  /* ==================== OPTIONS ==================== */
   async getOptionByKey(key: string): Promise<string | null> {
     return localStorage.getItem(`option.${key}`);
   }
@@ -133,7 +121,6 @@ export class RemoteStore implements DataStore {
     localStorage.setItem(`option.${key}`, newValue);
   }
 
-  /* ==================== BOARDS ==================== */
   private toBoard = (row: RemoteBoard): Board => ({
     id: this.idOf(row.uid), uid: row.uid, name: row.name, color: row.color,
   });
@@ -173,7 +160,6 @@ export class RemoteStore implements DataStore {
     return sorted(this.boards.values(), (row) => row.created_at).map(this.toBoard);
   }
 
-  /* ==================== COLLECTIONS ==================== */
   private toCollection = (row: RemoteCollection): Collection => ({
     id: this.idOf(row.uid), board_id: this.idOf(row.board_uid), names: row.names, color: row.color,
   });
@@ -212,8 +198,6 @@ export class RemoteStore implements DataStore {
       .map(this.toCollection);
   }
 
-  /* ==================== TASKS ==================== */
-  // As in the local database, dates are ISO texts despite their declared type
   private toTask = (row: RemoteTask): Task => ({
     id: this.idOf(row.uid),
     collection_id: this.idOf(row.collection_uid),
@@ -240,7 +224,6 @@ export class RemoteStore implements DataStore {
   }
 
   async updateTask({ id, names, descriptions, due_date, status }: Task): Promise<void> {
-    // What the user saw when they made the change
     const seen = this.row(this.tasks, id);
     const statusChanged = seen?.status !== status;
     await this.send(() => {

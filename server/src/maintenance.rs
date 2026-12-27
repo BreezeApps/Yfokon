@@ -1,5 +1,3 @@
-//! Commands of the administrator. They work while the server runs.
-
 use std::{path::Path, time::Duration};
 
 use rusqlite::{Connection, OpenFlags, backup::Backup, params};
@@ -15,14 +13,12 @@ pub fn backup(data_dir: &Path, file: &Path) -> Result<(), String> {
     copy(&source, &mut target)
 }
 
-/// Replaces the data of the server. Devices then send again what they have.
 pub fn restore(data_dir: &Path, file: &Path) -> Result<(), String> {
     let source = open_existing(file)?;
     let mut target =
         db::open(&db::path_in(data_dir)).map_err(|error| format!("DATA_DIR: {error}"))?;
     let text = |error: rusqlite::Error| error.to_string();
 
-    // Devices revoked and people removed since the backup must not come back
     let known: Vec<String> = target
         .prepare("SELECT token_hash FROM credentials")
         .and_then(|mut statement| statement.query_map([], |row| row.get(0))?.collect())

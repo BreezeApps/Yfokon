@@ -32,22 +32,18 @@ private class TasksWidgetFactory(private val context: Context) :
 
   override fun onDestroy() {}
 
-  /** Called on a background thread. */
   override fun onDataSetChanged() {
     try {
       tasks = loadTasks()
     } catch (e: Exception) {
-      // Keep the previous tasks, the next update will try again
       Log.e("TasksWidget", "Failed to read the tasks", e)
     }
   }
 
   private fun loadTasks(): List<WidgetTask> {
-    // Same path as getDbPath() in src/lib/db/dbManager.ts
     val file = File(context.applicationInfo.dataDir, "Yfokon.yfdb")
     if (!file.exists()) return emptyList()
 
-    // Android's default handler deletes the file when it looks corrupt: never do that here
     val keepFile = DatabaseErrorHandler { Log.e("TasksWidget", "The database looks corrupt") }
     val query = "SELECT id, names, due_date FROM tasks WHERE status IS NOT 'done' " +
       "ORDER BY due_date IS NULL, due_date, task_order, id LIMIT $MAX_TASKS"
@@ -68,7 +64,6 @@ private class TasksWidgetFactory(private val context: Context) :
       }
   }
 
-  /** Dates are stored by JavaScript's toISOString(), in UTC. */
   private fun parseDate(date: String): Long? {
     val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
     format.timeZone = TimeZone.getTimeZone("UTC")
@@ -83,7 +78,6 @@ private class TasksWidgetFactory(private val context: Context) :
 
   override fun getViewAt(position: Int): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.tasks_widget_item)
-    // The list may have shrunk since the launcher asked for its size
     val task = tasks.getOrNull(position) ?: return views
 
     views.setTextViewText(R.id.widget_task_name, task.name)

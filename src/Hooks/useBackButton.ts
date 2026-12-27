@@ -3,7 +3,6 @@ import { listenBackButton } from "@platform/system";
 
 type Handler = { current: () => void };
 
-// What is open, the last one on top. Android keeps its default behavior when nothing is.
 const handlers: Handler[] = [];
 let stopListening: (() => void) | null = null;
 
@@ -16,7 +15,6 @@ function updateListener() {
   }
 }
 
-/** While `active`, Android's back button calls `onBack` instead of leaving the app. */
 export function useBackButton(active: boolean, onBack: () => void) {
   const handler = useRef(onBack);
 

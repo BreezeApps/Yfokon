@@ -1,6 +1,4 @@
 #!/bin/bash
-# One signed APK per architecture, in the folder given, named like the other files of the release.
-# F-Droid downloads them: keep the names equal to fdroid/fr.breezeapps.yfokon.yml
 set -euo pipefail
 
 out=$1

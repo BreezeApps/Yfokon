@@ -1,5 +1,3 @@
-//! The web version of Yfokon, built by `pnpm build:web` and included in the program.
-
 use axum::{
     http::{StatusCode, Uri, header},
     response::{IntoResponse, Response},
@@ -8,7 +6,6 @@ use rust_embed::RustEmbed;
 
 use crate::error::ApiError;
 
-/// Debug builds read the folder when a file is asked.
 #[derive(RustEmbed)]
 #[folder = "../dist-web"]
 #[allow_missing = true]
@@ -23,7 +20,6 @@ pub async fn file(uri: Uri) -> Response {
     let Some(file) = Files::get(path) else {
         return (StatusCode::NOT_FOUND, "Not found").into_response();
     };
-    // The names of the files in assets/ change with their content
     let cache = if path.starts_with("assets/") {
         "public, max-age=31536000, immutable"
     } else {

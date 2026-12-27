@@ -5,7 +5,6 @@ import path from "path"
 
 const host = process.env.TAURI_DEV_HOST;
 
-/** The web version has no Tauri: stop the build rather than fail in the browser. */
 const refuseTauri: Plugin = {
   name: "refuse-tauri",
   enforce: "pre",
@@ -16,8 +15,6 @@ const refuseTauri: Plugin = {
   },
 };
 
-// https://vitejs.dev/config/
-// "--mode web" builds the version for browsers, served by server/
 export default defineConfig(async ({ mode }) => ({
   plugins: [
     react(),
@@ -34,13 +31,8 @@ export default defineConfig(async ({ mode }) => ({
     },
   },
 
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent vite from obscuring rust errors
   clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
   server: {
-    // The web version talks to a server started with PUBLIC_URL=http://localhost:5173
     proxy: mode === "web"
       ? Object.fromEntries(["/api", "/auth", "/link"].map((path) => [path, "http://localhost:8080"]))
       : undefined,
@@ -55,7 +47,6 @@ export default defineConfig(async ({ mode }) => ({
         }
       : undefined,
     watch: {
-      // 3. tell vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
   },

@@ -42,7 +42,6 @@ export function FirstStartScreen({ onDone }: { onDone: () => Promise<void> }) {
   return (
     <div className="fixed inset-0 flex overflow-y-auto bg-linear-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 z-50 p-4 sm:p-6">
       <div className="m-auto w-full max-w-2xl space-y-6 sm:space-y-8 animate-fade-in">
-        {/* Header */}
         <div className="text-center space-y-2 mb-6 sm:mb-12">
           <h1 className="text-3xl sm:text-5xl font-bold bg-linear-to-r from-blue-600 to-blue-800 dark:from-blue-400 dark:to-blue-600 bg-clip-text text-transparent">
             {t("Welcome")}
@@ -52,9 +51,7 @@ export function FirstStartScreen({ onDone }: { onDone: () => Promise<void> }) {
           </p>
         </div>
 
-        {/* Settings Cards */}
         <div className="space-y-6">
-          {/* Language Selection */}
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md p-6 border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-shadow duration-300">
             <div className="flex items-center gap-3 mb-4">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
@@ -84,7 +81,6 @@ export function FirstStartScreen({ onDone }: { onDone: () => Promise<void> }) {
             </Select>
           </div>
 
-          {/* Theme Selection */}
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md p-6 border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-shadow duration-300">
             <div className="flex items-center gap-3 mb-4">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
@@ -109,7 +105,6 @@ export function FirstStartScreen({ onDone }: { onDone: () => Promise<void> }) {
             </Select>
           </div>
 
-          {/* Database Path Selection: mobile apps can only use their own folder */}
           {!isMobile && (
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md p-6 border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-shadow duration-300">
             <div className="flex items-center gap-3 mb-4">
@@ -133,7 +128,6 @@ export function FirstStartScreen({ onDone }: { onDone: () => Promise<void> }) {
           )}
         </div>
 
-        {/* Action Button */}
         <div className="pt-6">
           <Button
             className="w-full bg-linear-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2"

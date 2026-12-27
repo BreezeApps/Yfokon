@@ -17,7 +17,6 @@ let service: SyncService;
 const URL_ = "https://s";
 const board = { uid: "b", name: "Distant", color: null, created_at: 1, content_at: 1 };
 
-/** Answers like the server would, for one account holding one board. */
 const fetch = async (url: string, init?: RequestInit) => {
   if (status !== 200) return Response.json({ error: "x" }, { status });
   const path = url.slice(URL_.length);
@@ -151,7 +150,6 @@ describe("SyncService", () => {
     expect(service.status).toMatchObject({ state: "disconnected", serverUrl: URL_ });
     expect(saved).toBeNull();
     expect(await names()).toEqual(["Distant"]);
-    // Logging in again resumes: no question, no copy
     status = 200;
     await useReal();
     await service.connect(URL_);

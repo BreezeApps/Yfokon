@@ -14,7 +14,6 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// Release signing, only when keystore.properties exists (see .github/workflows/build.yml)
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file("keystore.properties")
     if (propFile.exists()) {
@@ -22,8 +21,6 @@ val keystoreProperties = Properties().apply {
     }
 }
 
-// Each APK needs its own number: ten times the one of tauri.conf.json, plus the rank of the architecture.
-// F-Droid computes the same ones (VercodeOperation in fdroid/fr.breezeapps.yfokon.yml)
 val baseVersionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt() * 10
 
 android {
@@ -37,7 +34,6 @@ android {
         versionCode = baseVersionCode
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
-    // An encrypted list for Google, added when signing: F-Droid refuses it
     dependenciesInfo {
         includeInApk = false
     }

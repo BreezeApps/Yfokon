@@ -4,7 +4,6 @@ import { type Role } from "@/lib/sync/sharing";
 
 export type Session =
   | { api: Api; email: string; guestRole: null }
-  /** A visitor, who came with a public link. */
   | { api: Api; email: null; guestRole: Role };
 
 export const SessionContext = createContext<Session | null>(null);

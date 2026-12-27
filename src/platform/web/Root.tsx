@@ -23,20 +23,17 @@ type State =
 const send = (url: string, init?: RequestInit) => fetch(url, init);
 const api = new Api("", null, send);
 
-/** The change is not saved: say so, since it does not show up on the page either. */
 function reportFailure(reason: FailureReason) {
   if (reason === "unauthorized" || reason === "expired") window.location.reload();
   else window.alert(translate(reason === "unreachable" ? "Web_Not_Saved" : `Sync_Error_${reason}`));
 }
 
-/** The app in a browser: asks to log in, loads the account, then shows the same interface. */
 export function Root() {
   const { t } = useTranslation();
   const [state, setState] = useState<State>({ page: "loading" });
   const [currentBoard, setCurrentBoard] = useState(0);
   const started = useRef(false);
 
-  /** @param boardUid - The board to show, or the last one. */
   const openAccount = useCallback(async (boardUid?: string) => {
     const { email } = await api.me();
     const store = new RemoteStore(api, reportFailure);
@@ -56,7 +53,6 @@ export function Root() {
     setState({ page: "ready", store, session });
   }, []);
 
-  /** Runs an action that ends on another page, or shows why it failed. */
   const run = useCallback(async (action: () => Promise<void>) => {
     setState({ page: "loading" });
     try {
@@ -89,7 +85,6 @@ export function Root() {
   );
 
   useEffect(() => {
-    // A link opened in a tab that already shows the app
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
   }, [open]);

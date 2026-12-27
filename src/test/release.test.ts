@@ -8,7 +8,6 @@ const listing = "fastlane/metadata/android";
 const config = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
 const versionCode: number = config.bundle.android.versionCode;
 
-// F-Droid reads both numbers from tauri.conf.json: a forgotten one hides the update
 test("the Android version code follows the version", () => {
   const [major, minor, patch] = config.version.split(".").map(Number);
   expect(versionCode).toBe(major * 1_000_000 + minor * 1_000 + patch);
@@ -16,20 +15,15 @@ test("the Android version code follows the version", () => {
 });
 
 test.each(["en-US", "fr-FR"])("the %s store listing is complete", (locale) => {
-  // One number per architecture, see app/build.gradle.kts
   for (const rank of [1, 2, 3, 4]) {
     expect(existsSync(`${listing}/${locale}/changelogs/${versionCode * 10 + rank}.txt`)).toBe(true);
   }
-  // Longer texts are cut by F-Droid
   expect(readFileSync(`${listing}/${locale}/short_description.txt`, "utf8").trim().length).toBeLessThanOrEqual(80);
 });
 
-// F-Droid only keeps our signature when it builds the same APK as GitHub
 test("GitHub and F-Droid build with the same tools", () => {
   const github = readFileSync(".github/actions/android-setup/action.yml", "utf8");
-  // F-Droid wraps the long lines
   const fdroid = readFileSync("fdroid/fr.breezeapps.yfokon.yml", "utf8").replace(/\n {8}(?=\S)/g, " ");
-  // The recipe has one build per architecture: every value must agree, and the targets add up
   const values = (text: string, tool: RegExp) => [
     ...new Set([...text.matchAll(tool)].flatMap((match) => match[1].split(" "))),
   ].sort();

@@ -1,7 +1,3 @@
-//! Links an app: the user logs in with a browser, which then gives the hand back to the app with a
-//! proof ("grant"). Only the app on the same machine can receive it: someone who sends their own
-//! link to a user gets nothing. Apps before 1.0.9 show a code to compare instead.
-
 use std::sync::Arc;
 
 use axum::{
@@ -35,12 +31,9 @@ const EXPIRED: Text = Text {
 #[derive(Deserialize)]
 pub struct NewLink {
     device_name: String,
-    /// "app" for the address that opens the mobile app, or the port where the computer listens.
-    /// Missing in old apps.
     return_to: Option<String>,
 }
 
-/// Where the browser goes at the end. Never a free address: it receives the grant.
 fn return_url(return_to: &str, id: &str, grant: &str) -> Option<String> {
     let query = format!("id={id}&grant={grant}");
     if return_to == "app" {
@@ -83,11 +76,9 @@ pub async fn create(
 pub struct LinkSecret {
     id: String,
     secret: String,
-    /// Missing in old apps.
     grant: Option<String>,
 }
 
-/// Old apps call it every few seconds. The token is only given once.
 pub async fn token(
     State(state): State<Arc<AppState>>,
     ClientIp(ip): ClientIp,
@@ -204,7 +195,6 @@ pub async fn page(
     ))
 }
 
-/// Computers go back to the app at once. Mobile browsers only open an app when the user taps.
 fn back_to_app(headers: &HeaderMap, url: &str, email: &str, at_once: bool) -> Response {
     let connected = Text { fr: "Vous êtes connecté :", en: "You are logged in as:" };
     let open = Text { fr: "Ouvrir Yfokon", en: "Open Yfokon" };
@@ -220,7 +210,6 @@ fn back_to_app(headers: &HeaderMap, url: &str, email: &str, at_once: bool) -> Re
         ),
     );
     if at_once && let Ok(refresh) = format!("0;url={url}").parse() {
-        // A page rather than a redirect: the SSO may forbid its form to end on another address
         response.headers_mut().insert(header::REFRESH, refresh);
     }
     response

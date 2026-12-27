@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TestDb } from "@/test/sqlite";
 import { Migrations } from "./migrations";
 
-/** A database as version 1.0.0 of the app leaves it. */
 function fill080(db: TestDb) {
   db.raw.exec(`
     CREATE TABLE options (id INTEGER PRIMARY KEY, key TEXT UNIQUE NOT NULL, value TEXT NOT NULL);

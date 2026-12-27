@@ -17,35 +17,27 @@ import { LocalSync } from "../sync/localSync";
 
 const NEW_UID = "lower(hex(randomblob(16)))";
 
-/** Creation date of a new row: always after the existing ones, since it gives their order. */
 function newCreatedAt(table: string) {
   return `MAX(?1, (SELECT COALESCE(MAX(created_at), 0) + 1 FROM ${table}))`;
 }
 
-/** An ISO date, the same whether the task comes from the database (a text) or from the form. */
 function toIsoDate(date: Date | string | null | undefined): string | null {
   if (!date) return null;
   const time = new Date(date).getTime();
-  // Never lose a date saved in an unknown format
   return Number.isNaN(time) ? String(date) : new Date(time).toISOString();
 }
 
-/* The DatabaseService class provides methods for interacting with a database, including
-creating, updating, and retrieving data related to boards, collections, and tasks. */
 export class DatabaseService implements DataStore {
   private db: SqlDb | undefined;
   private listeners = new Set<() => void>();
 
   constructor() {
-    // Initialization must be called manually after construction
-    // or use DatabaseService.create() static method below
   }
 
   static async create(): Promise<DatabaseService> {
     return await DatabaseService.open(await Database.load("sqlite:" + await getDbPath()));
   }
 
-  /** Opens the service on a database that is already loaded. */
   static async open(db: SqlDb): Promise<DatabaseService> {
     const instance = new DatabaseService();
     await instance.init(db);
@@ -56,24 +48,20 @@ export class DatabaseService implements DataStore {
     this.db = db;
     const migrations = new Migrations(this.db)
     await this.db?.execute("PRAGMA foreign_keys = ON;");
-    // await this.db?.execute("PRAGMA locking_mode = EXCLUSIVE")
     await migrations.runMigrations()
     if ((await this.getAllBoards()).length === 0 && !(await this.isLinked())) {
       await this.createDbBase()
     }
   }
 
-  /** Whether the database is linked to an account on a server. */
   private async isLinked(): Promise<boolean> {
     return (await this.db!.select<unknown[]>("SELECT id FROM sync_state;")).length > 0;
   }
 
-  /** The sync side of the same database. */
   get sync(): LocalSync {
     return new LocalSync(this.db!);
   }
 
-  /** Calls `listener` after each change made through this service. Returns how to stop. */
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {
@@ -81,7 +69,6 @@ export class DatabaseService implements DataStore {
     };
   }
 
-  /** Runs a query that changes boards, collections or tasks. */
   private async write(query: string, values: unknown[]) {
     const result = await this.db!.execute(query, values);
     for (const listener of this.listeners) listener();
@@ -92,17 +79,14 @@ export class DatabaseService implements DataStore {
     await this.db?.close()
   }
 
-  /** Copies the open database to `filePath`, overwriting any file already there. */
   async copyTo(filePath: string): Promise<void> {
     if (filePath === await getDbPath()) {
       throw new Error("Cannot overwrite the database currently in use");
     }
-    // VACUUM INTO only accepts a missing or empty file
     if (await exists(filePath)) await writeFile(filePath, new Uint8Array());
     await this.db!.execute("VACUUM INTO ?;", [filePath]);
   }
 
-  /** Returns `null` when the user cancels. */
   async createBackup(): Promise<boolean | null> {
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, "_");
     const filePath = await save({
@@ -111,7 +95,6 @@ export class DatabaseService implements DataStore {
     if (!filePath) return null;
     try {
       if (isMobile) {
-        // Mobile systems return a URI, which SQLite cannot open: go through a private file
         const tempPath = await path.join(await path.appConfigDir(), "backup.tmp.yfdb");
         try {
           await this.copyTo(tempPath);
@@ -150,12 +133,8 @@ export class DatabaseService implements DataStore {
     }
     try {
       await this.db?.execute(`ATTACH DATABASE '${await path.join(await path.appConfigDir(), "backup.db")}' AS 'backup';`);
-      // await this.db?.execute("INSERT OR REPLACE INTO boards SELECT * FROM backup.boards;");
-      // await this.db?.execute("INSERT OR REPLACE INTO collections SELECT * FROM backup.collcetions;");
-      // await this.db?.execute("INSERT OR REPLACE INTO tasks SELECT * FROM backup.tasks;");
       console.log(await this.db?.execute("SELECT * FROM backup.boards;"));
       await this.db?.execute("DETACH DATABASE backup;");
-      // await this.db?.execute("VACUUM;");
     } catch (error) {
       console.error("Error importing backup:", error);
       return false;
@@ -165,7 +144,6 @@ export class DatabaseService implements DataStore {
 
   async createDbBase(): Promise<void> {
     await setupOptions(this.db!)
-    // Dates at 0 mark the examples: they give way to the data of an account without asking
     const examples = 0;
     const boardId = await this.createBoard({ id: 0, name: "Premier Onglet", color: null }, examples);
     await this.createBoard({ id: 0, name: "Deuxieme Onglet", color: null }, examples);
@@ -175,7 +153,6 @@ export class DatabaseService implements DataStore {
     await this.createTask({ id: 0, collection_id: collectionId, names: "Deuxieme Tache", due_date: new Date(), status: "pending", task_order: 1, descriptions: "Ceci est la deuxieme tache" }, examples)
   }
 
-  /* ==================== OPTIONS ==================== */
   async createOption(key: string, value: string): Promise<void> {
     await this.db?.execute("INSERT INTO options (key, value) VALUES (?, ?);", [key, value]);
   }
@@ -197,8 +174,6 @@ export class DatabaseService implements DataStore {
     return (await this.db?.select("SELECT * FROM options;")) ?? [];
   }
 
-  /* ==================== BOARDS ==================== */
-  /** When linked, remembers the deletion for the server, which deletes the contents itself. */
   private async remove(table: string, kind: string, id: number): Promise<void> {
     await this.write(
       `INSERT OR IGNORE INTO sync_deletions (uid, kind)
@@ -208,7 +183,6 @@ export class DatabaseService implements DataStore {
     await this.write(`DELETE FROM ${table} WHERE id = ?;`, [id]);
   }
 
-  /** Runs an INSERT and returns the id of the new row. */
   private async insert(query: string, values: unknown[]): Promise<number> {
     const id = (await this.write(query, values)).lastInsertId;
     if (id === undefined) throw new Error("INSERT returned no id");
@@ -244,7 +218,6 @@ export class DatabaseService implements DataStore {
     return (await this.db?.select("SELECT * FROM boards ORDER BY created_at, uid;")) ?? [];
   }
 
-  /* ==================== COLLECTIONS ==================== */
   async createCollection(collection: Collection, changedAt = Date.now()): Promise<number> {
     return await this.insert(
       `INSERT INTO collections (uid, created_at, content_at, dirty, board_id, names, color)
@@ -278,7 +251,6 @@ export class DatabaseService implements DataStore {
     return (await this.db?.select("SELECT * FROM collections WHERE board_id = ? ORDER BY created_at, uid;", [boardId])) ?? [];
   }
 
-  /* ==================== TASKS ==================== */
   async createTask(task: Task, changedAt = Date.now()): Promise<void> {
     await this.write(
       `INSERT INTO tasks (uid, created_at, content_at, status_at, position_at, dirty,
@@ -288,7 +260,6 @@ export class DatabaseService implements DataStore {
     );
   }
 
-  /** Only the date of what really changed moves: the others may be newer on another device. */
   async updateTask(task: Task): Promise<void> {
     const contentChanged = "(names IS NOT ?1 OR descriptions IS NOT ?2 OR due_date IS NOT ?3)";
     await this.write(
@@ -309,7 +280,6 @@ export class DatabaseService implements DataStore {
     );
   }
 
-  /** Moves the tasks to the collection and gives them their new position, in a single query. */
   async updateTasksOrder(collectionId: number, tasks: { id: number; task_order: number }[]): Promise<void> {
     if (tasks.length === 0) return;
     const moves = tasks.map(({ id, task_order }) => ({ id, task_order }));
@@ -348,9 +318,7 @@ export class DatabaseService implements DataStore {
     return (await this.db?.select("SELECT * FROM tasks WHERE collection_id = ? ORDER BY task_order, uid;", [collectionId])) ?? [];
   }
 
-  /** Unfinished tasks due after `from`, up to `to` when given, the soonest first. */
   async getTasksDue(from: Date, to: Date | null, limit = -1): Promise<Task[]> {
-    // Dates are stored in ISO format, so comparing the texts compares the dates
     return (await this.db?.select(
       "SELECT * FROM tasks WHERE status IS NOT 'done' AND due_date > ? AND (? IS NULL OR due_date <= ?) ORDER BY due_date LIMIT ?;",
       [from.toISOString(), to?.toISOString() ?? null, to?.toISOString() ?? null, limit]

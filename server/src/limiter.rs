@@ -12,7 +12,6 @@ use axum::{
 
 const WINDOW: Duration = Duration::from_secs(60);
 
-/// Counts the requests of each address, by minute.
 #[derive(Default)]
 pub struct Limiter(Mutex<HashMap<(IpAddr, &'static str), (Instant, u32)>>);
 
@@ -27,8 +26,6 @@ impl Limiter {
     }
 }
 
-/// Address of the visitor. Behind a proxy, it is the last one of X-Forwarded-For: the proxy adds it,
-/// while the visitor can write anything before.
 pub struct ClientIp(pub IpAddr);
 
 impl<S: Sync> FromRequestParts<S> for ClientIp {

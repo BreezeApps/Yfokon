@@ -32,7 +32,6 @@ export function TaskComp({
           : "bg-gray-300 dark:bg-blue-950 text-slate-800 dark:text-white"
       } flex w-full h-6 pointer-coarse:h-11 items-center rounded-md transition-all hover:bg-slate-300 dark:hover:bg-blue-600 dark:focus:bg-blue-400 focus:bg-slate-100 dark:active:bg-blue-400 active:bg-slate-100`}
       onContextMenu={(e) => {
-        // On touch screens, a long press drags the task
         if (isTouchEvent(e) || readOnly) {
           e.preventDefault();
           return;
@@ -41,7 +40,6 @@ export function TaskComp({
         contextMenuTask(e, task.id);
       }}
       onClick={(e) => {
-        // No hover on touch screens: a tap shows the details
         if (isTouchEvent(e)) editTask(task.id);
       }}
       style={{ userSelect: "none", cursor: "pointer" }}

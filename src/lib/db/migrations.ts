@@ -2,15 +2,12 @@ import { type SqlDb } from "./sql";
 import { Migration } from "../types/Migrations";
 import { setupOptions } from "./setupOptions";
 
-/** The dates of last change of each table, one per group of columns that change together. */
 const DATE_COLUMNS = {
   boards: ["content_at"],
   collections: ["content_at"],
   tasks: ["content_at", "status_at", "position_at"],
 };
 
-/* The `Migrations` class manages database migrations and versioning, including running
-migrations and updating database options. */
 export class Migrations {
   private db: SqlDb;
 
@@ -18,7 +15,6 @@ export class Migrations {
     this.db = db;
   }
 
-  /* ==================== MIGRATIONS ===================== */
   migrations: Migration[] = [
     {
       from: "0",
@@ -71,7 +67,6 @@ export class Migrations {
       },
     },
     {
-      // Everything the sync needs. Each step can run twice, in case the app stops halfway.
       from: "0.8.0",
       to: "1.1.0",
       migrate: async () => {
@@ -89,7 +84,6 @@ export class Migrations {
             uid TEXT PRIMARY KEY,
             kind TEXT NOT NULL
           );`,
-          // One row when the database is linked to an account, none otherwise
           `CREATE TABLE IF NOT EXISTS sync_state (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             server_url TEXT NOT NULL,
@@ -103,7 +97,6 @@ export class Migrations {
     },
   ];
 
-  /* ==================== MIGRATION RUNNER ===================== */
   async runMigrations() {
     let currentVersion = await this.getCurrentDbVersion();
     let migrated = false;
@@ -129,13 +122,9 @@ export class Migrations {
     await setupOptions(this.db);
   }
 
-  /**
-   * Completes the rows that existed before the sync, or that an older version of the app added since.
-   */
   private async fillMissingUids() {
     const now = Date.now();
     for (const [table, dates] of Object.entries(DATE_COLUMNS)) {
-      // The ids give the order in which the rows were created
       await this.db.execute(
         `UPDATE ${table} SET
           uid = lower(hex(randomblob(16))),
@@ -148,7 +137,6 @@ export class Migrations {
     }
   }
 
-  /* ==================== OPTIONS UTILS ===================== */
   async getCurrentDbVersion(): Promise<string> {
     try {
       const result = await this.getOptionByKey("version");
@@ -178,7 +166,6 @@ export class Migrations {
     return result?.[0]?.value ?? null;
   }
 
-  /* ==================== SQL HELPERS ===================== */
   private async addColumn(table: string, column: string, type: string) {
     const columns = await this.db.select<{ name: string }[]>(
       `PRAGMA table_info(${table});`

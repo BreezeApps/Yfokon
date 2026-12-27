@@ -1,4 +1,3 @@
-/** The part of Tauri's SQL plugin that Yfokon uses. */
 export interface SqlDb {
   execute(
     query: string,

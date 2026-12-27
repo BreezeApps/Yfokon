@@ -7,7 +7,6 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { Api } from "@/lib/sync/api";
 import { RealServer } from "./server";
 
-// Opens real windows. Needs: pnpm tauri build --debug --no-bundle
 const enabled = process.env.YFOKON_DESKTOP === "1";
 
 let server: RealServer;
@@ -25,7 +24,6 @@ afterAll(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-/** Starts the app with its own folders, away from the data of the person running the test. */
 function start() {
   app = spawn(path.resolve("src-tauri/target/debug/yfokon"), {
     env: {
@@ -95,7 +93,6 @@ test.skipIf(!enabled)("the real app migrates an old database, then syncs it", as
   });
   await until(async () => expect((await ask()).tasks.map((t) => t.names)).toEqual(["Pain"]));
 
-  // Checked on the phone: the open app notices by itself
   const [task] = (await ask()).tasks;
   await ask({ tasks: [{ ...task, status: "done", status_at: Date.now() }] });
   await vi.waitFor(() => {

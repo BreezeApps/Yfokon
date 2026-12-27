@@ -10,13 +10,11 @@ import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
 
-/** Home screen widget listing the unfinished tasks, the soonest due first. */
 class TasksWidget : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
     for (id in ids) {
       val list = Intent(context, TasksWidgetService::class.java)
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-      // Extras are ignored when intents are compared: the data makes each widget's intent unique
       list.data = Uri.parse(list.toUri(Intent.URI_INTENT_SCHEME))
 
       val views = RemoteViews(context.packageName, R.layout.tasks_widget)
@@ -29,7 +27,6 @@ class TasksWidget : AppWidgetProvider() {
     manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
   }
 
-  /** List items need a mutable intent, which Android completes with the clicked item. */
   private fun openApp(context: Context, widgetId: Int, mutable: Boolean): PendingIntent {
     val intent = Intent(context, MainActivity::class.java)
       .setAction(Intent.ACTION_MAIN)
@@ -47,7 +44,6 @@ class TasksWidget : AppWidgetProvider() {
   }
 
   companion object {
-    /** Asks every widget on the home screen to reload its tasks. */
     fun refresh(context: Context) {
       val ids = AppWidgetManager.getInstance(context)
         ?.getAppWidgetIds(ComponentName(context, TasksWidget::class.java))

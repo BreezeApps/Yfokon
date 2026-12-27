@@ -33,7 +33,6 @@ use sha2::{Digest, Sha256};
 use crate::{config::Config, limiter::Limiter};
 
 const SYNC_LIMIT: usize = 10 * 1024 * 1024;
-/// Enough for a visitor, who only sends the changes of one board.
 const GUEST_LIMIT: usize = 1024 * 1024;
 const BODY_LIMIT: usize = 16 * 1024;
 
@@ -49,7 +48,6 @@ impl AppState {
         let db = db::open(&db::path_in(&config.data_dir))
             .map_err(|error| format!("Cannot open the database in DATA_DIR: {error}"))?;
         let http = openidconnect::reqwest::ClientBuilder::new()
-            // Following redirects would let the SSO address reach internal services
             .redirect(openidconnect::reqwest::redirect::Policy::none())
             .timeout(std::time::Duration::from_secs(15))
             .build()
@@ -57,13 +55,10 @@ impl AppState {
         Ok(Self { config, limiter: Limiter::default(), http, db: Mutex::new(db) })
     }
 
-    /// Never keep it across an await.
     pub fn db(&self) -> MutexGuard<'_, Connection> {
-        // A panic rolls its transaction back: the connection stays usable
         self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Administrators, and the people they allowed.
     pub fn is_allowed(&self, email: &str) -> rusqlite::Result<bool> {
         if self.config.is_admin(email) {
             return Ok(true);
@@ -121,7 +116,6 @@ async fn security_headers(request: Request, next: Next) -> Response {
         ),
         (header::X_FRAME_OPTIONS, "DENY"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        // Not "no-referrer": browsers would send "Origin: null" with our own forms
         (header::REFERRER_POLICY, "same-origin"),
     ] {
         response.headers_mut().insert(name, HeaderValue::from_static(value));
@@ -135,7 +129,6 @@ pub async fn serve(listener: tokio::net::TcpListener, state: Arc<AppState>) -> s
     axum::serve(listener, service).with_graceful_shutdown(shutdown()).await
 }
 
-/// Docker stops a container with SIGTERM.
 async fn shutdown() {
     use tokio::signal::unix::{SignalKind, signal};
     match signal(SignalKind::terminate()) {
@@ -149,7 +142,6 @@ async fn shutdown() {
     }
 }
 
-/// 256 random bits, as text.
 pub fn random_token() -> String {
     hex::encode(rand::random::<[u8; 32]>())
 }
@@ -158,7 +150,6 @@ pub fn hash_token(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
 
-/// Milliseconds since 1970, like JavaScript's Date.now().
 pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

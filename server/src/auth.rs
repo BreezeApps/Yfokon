@@ -1,5 +1,3 @@
-//! Login through the SSO (OpenID Connect).
-
 use std::sync::Arc;
 
 use axum::{
@@ -31,7 +29,6 @@ use crate::{
 
 const LOGIN_LIFE: i64 = 10 * 60 * 1000;
 
-/// Signatures that only the SSO can make: neither "none" nor those using a shared secret.
 const SIGNATURES: [Alg; 10] = [
     Alg::RsaSsaPkcs1V15Sha256,
     Alg::RsaSsaPkcs1V15Sha384,
@@ -45,10 +42,8 @@ const SIGNATURES: [Alg; 10] = [
     Alg::EdDsa,
 ];
 
-/// Why a login failed. Details go to the log.
 enum LoginError {
     TooMany,
-    /// Expired, already used, or started in another browser.
     Expired,
     Sso(String),
     Unverified,
@@ -127,7 +122,6 @@ impl LoginError {
     }
 }
 
-/// Read again at each login: the SSO may have changed its keys.
 async fn discover(state: &AppState) -> Result<CoreProviderMetadata, LoginError> {
     let issuer = IssuerUrl::new(state.config.oidc_issuer.clone())
         .map_err(|error| LoginError::Sso(format!("OIDC_ISSUER: {error}")))?;
@@ -136,7 +130,6 @@ async fn discover(state: &AppState) -> Result<CoreProviderMetadata, LoginError> 
         .map_err(|error| LoginError::Sso(format!("discovery: {}", chain(&error))))
 }
 
-/// The error with its causes: the first level alone rarely says anything useful.
 fn chain(error: &dyn std::error::Error) -> String {
     let mut text = error.to_string();
     let mut source = error.source();
@@ -163,9 +156,7 @@ macro_rules! client {
 
 #[derive(Deserialize)]
 pub struct LoginParams {
-    /// Device link to confirm after the login.
     link: Option<String>,
-    /// Present to come back to the administration page.
     admin: Option<String>,
 }
 
@@ -179,7 +170,6 @@ pub async fn login(
         if !state.limiter.allow(ip, "login", 20) {
             return Err(LoginError::TooMany);
         }
-        // Never a free address: it could send the user to another site
         let return_to = match params.link {
             Some(id) if id.chars().all(|c| c.is_ascii_hexdigit()) => format!("/link?id={id}"),
             _ if params.admin.is_some() => "/admin".to_string(),
@@ -235,7 +225,6 @@ pub async fn callback(
             return Err(LoginError::TooMany);
         }
         let csrf = params.state.ok_or(LoginError::Expired)?;
-        // Without this, someone could log you into their account by sending you a link
         let cookie = session::read_cookie(&headers, &session::cookie_name(&state.config, "login"));
         if cookie.as_ref() != Some(&csrf) {
             return Err(LoginError::Expired);
@@ -313,7 +302,6 @@ async fn identify(
         email: claims.email().map(|email| email.to_string()),
         email_verified: claims.email_verified(),
     };
-    // Some providers only give the email there
     if (user.email.is_none() || user.email_verified.is_none())
         && client.user_info_url().is_some()
     {
@@ -324,7 +312,6 @@ async fn identify(
             .await
             .map_err(|error| sso("userinfo", &error))?;
         let info_email = info.email().map(|email| email.to_string());
-        // "Verified" only counts for the address it comes with
         if user.email.is_none() || user.email == info_email {
             user.email = info_email;
             user.email_verified = user.email_verified.or(info.email_verified());
@@ -345,7 +332,6 @@ fn check_email(state: &AppState, user: &SsoUser) -> Result<String, LoginError> {
     if state.is_allowed(&email)? { Ok(email) } else { Err(LoginError::NotAllowed) }
 }
 
-/// The account belongs to the user of the SSO: the email may change, or be given to someone else.
 fn find_or_create_account(
     db: &Connection,
     issuer: &str,

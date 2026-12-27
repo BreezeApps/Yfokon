@@ -7,7 +7,6 @@ use serde_json::json;
 
 use crate::sync::SyncError;
 
-/// An error of the API, as `{"error": "<code>"}`: the app translates the code.
 #[derive(Debug)]
 pub struct ApiError(pub StatusCode, pub &'static str);
 

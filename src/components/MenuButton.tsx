@@ -2,7 +2,6 @@ import { EllipsisVertical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
-/** Opens a context menu on touch screens, where there is no right click. Hidden with a mouse. */
 export function MenuButton({
   onOpen,
   className,

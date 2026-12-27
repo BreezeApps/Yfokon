@@ -1,6 +1,3 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-//
-// Set WEBKIT_DISABLE_DMABUF_RENDERER on Linux; provide a no-op on other platforms.
 #[cfg(target_os = "linux")]
 fn set_webkit_env() {
     std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
@@ -22,7 +19,6 @@ pub fn run() {
     {
         use tauri_plugin_window_state::StateFlags;
 
-        // The window is created hidden: window_position places it, then shows it
         let flags = StateFlags::all() - StateFlags::POSITION - StateFlags::VISIBLE;
         builder = builder
             .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(flags).build())
@@ -38,7 +34,6 @@ pub fn run() {
 
     #[cfg(mobile)]
     {
-        // yfokon:// brings the user back to the app after the login
         builder = builder.plugin(tauri_plugin_deep_link::init());
     }
 

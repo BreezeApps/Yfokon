@@ -3,7 +3,6 @@ import { onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { isMobile } from "@/lib/platform";
 import { type LoginReturn } from "@/lib/sync/login";
 
-/** On a computer, the browser comes back through a local address. */
 async function listenOnComputer(): Promise<LoginReturn> {
   return {
     returnTo: String(await invoke<number>("listen_for_login")),
@@ -14,7 +13,6 @@ async function listenOnComputer(): Promise<LoginReturn> {
   };
 }
 
-/** The grant of the login `id`, from yfokon://login?id=...&grant=... */
 export function readGrant(url: string, id: string): string | null {
   const [address, query] = url.split("?");
   if (!/^yfokon:\/\/login\/?$/.test(address)) return null;
@@ -22,7 +20,6 @@ export function readGrant(url: string, id: string): string | null {
   return params.get("id") === id ? params.get("grant") : null;
 }
 
-/** On a phone, the browser opens an address that belongs to the app. */
 async function listenOnPhone(): Promise<LoginReturn> {
   const received: string[] = [];
   let check = () => {};

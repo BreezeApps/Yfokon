@@ -37,12 +37,9 @@ type ModalFormProps = {
   setOpen?: (open: boolean) => void;
   id?: string;
   classname?: string;
-  /** Only shows the details. */
   readOnly?: boolean;
 };
 
-/* The above code is a React component for a modal form. It is used to create or modify
-items such as tasks, lists, or tabs within a collection. */
 export function ModalForm({
   type,
   collectionId,
@@ -147,13 +144,6 @@ export function ModalForm({
               </p>
             </TooltipContent>
           </Tooltip>
-          {/*t(
-            type === "task"
-              ? "Add_a_Task"
-              : type === "collection"
-              ? "Add_a_List"
-              : "Add_a_Tab"
-          )*/}
         </Dialog.Trigger>
       ) : (
         ""
@@ -163,7 +153,6 @@ export function ModalForm({
         <Dialog.Content
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => {
-            // On mobile, do not pop up the keyboard just to look at an item
             if (isMobile && previousData) e.preventDefault();
           }}
           className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg max-h-[calc(100dvh-1rem)] overflow-y-auto w-[calc(100%-2rem)] sm:max-w-lg"

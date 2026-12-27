@@ -14,7 +14,6 @@ export type FailureReason =
   | "too_many_requests"
   | "server";
 
-/** A request that failed, with a reason that the interface can explain. */
 export class ApiFailure extends Error {
   constructor(
     readonly reason: FailureReason,
@@ -33,18 +32,15 @@ const REASONS: Record<number, FailureReason> = {
   429: "too_many_requests",
 };
 
-/** Errors that the server names more precisely than their status. */
 const NAMED: FailureReason[] = ["unknown_person", "already_there", "too_many_members"];
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** Given once to an app that the user has just linked. */
 export type Token = { token: string; email: string; account_id: string };
 
 export type Account = {
   account_id: string;
   email: string;
-  /** 0 when the account has never held any data. */
   rev: number;
   empty: boolean;
 };
@@ -60,7 +56,6 @@ export type Device = {
 const TIMEOUT = 30_000;
 
 export class Api {
-  /** @param token - `null` in a browser, where a cookie identifies the user. */
   constructor(
     readonly serverUrl: string,
     private token: string | null,
@@ -88,7 +83,6 @@ export class Api {
     try {
       data = await response.json();
     } catch {
-      // A proxy in front of the server answered in its place
       throw new ApiFailure("unreachable", `HTTP ${response.status}`);
     }
     if (!response.ok) {
@@ -121,7 +115,6 @@ export class Api {
     return this.request<Share[]>("GET", "/api/shares");
   }
 
-  /** @param role - `null` removes the person. */
   setMember(boardUid: string, email: string, role: Role | null) {
     return this.request<Share>("PUT", `/api/boards/${boardUid}/members`, { email, role });
   }
@@ -143,7 +136,6 @@ export class Api {
   }
 }
 
-/** Only gives access to the board of a public link. */
 export class GuestApi extends Api {
   constructor(serverUrl: string, private shareToken: string, fetch: Fetch) {
     super(serverUrl, null, fetch);
