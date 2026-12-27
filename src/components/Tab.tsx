@@ -70,7 +70,7 @@ export function Tabs({
 
   return (
     <>
-      <div className="flex items-center justify-between w-full">
+      <div className="flex items-center justify-between w-full min-w-0">
         <div className="flex items-center flex-1 overflow-hidden">
           <div className="flex flex-1 overflow-x-auto">
             {allBoards.map((board, index) => (
