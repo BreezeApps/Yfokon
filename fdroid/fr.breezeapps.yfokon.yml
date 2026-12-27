@@ -11,7 +11,8 @@ AutoName: Yfokon
 
 RepoType: git
 Repo: https://github.com/BreezeApps/Yfokon.git
-Binaries: https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_universal.apk
+Binaries: 
+  https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_universal.apk
 
 Builds:
   - versionName: 1.0.9
