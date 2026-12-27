@@ -23,7 +23,8 @@ Builds:
     init:
       - rustup default 1.96.0
       - rustup target add armv7-linux-androideabi
-    output: src-tauri/gen/android/app/build/outputs/apk/arm/release/app-arm-release-unsigned.apk
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/arm/release/app-arm-release-unsigned.apk
     binary: 
       https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_armeabi-v7a.apk
     build:
@@ -44,7 +45,8 @@ Builds:
     init:
       - rustup default 1.96.0
       - rustup target add aarch64-linux-android
-    output: src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release-unsigned.apk
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release-unsigned.apk
     binary: 
       https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_arm64-v8a.apk
     build:
@@ -65,9 +67,9 @@ Builds:
     init:
       - rustup default 1.96.0
       - rustup target add i686-linux-android
-    output: src-tauri/gen/android/app/build/outputs/apk/x86/release/app-x86-release-unsigned.apk
-    binary: 
-      https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_x86.apk
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/x86/release/app-x86-release-unsigned.apk
+    binary: https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_x86.apk
     build:
       - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
       - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
@@ -86,9 +88,9 @@ Builds:
     init:
       - rustup default 1.96.0
       - rustup target add x86_64-linux-android
-    output: src-tauri/gen/android/app/build/outputs/apk/x86_64/release/app-x86_64-release-unsigned.apk
-    binary: 
-      https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_x86_64.apk
+    output: 
+      src-tauri/gen/android/app/build/outputs/apk/x86_64/release/app-x86_64-release-unsigned.apk
+    binary: https://github.com/BreezeApps/Yfokon/releases/download/v%v/Yfokon_%v_x86_64.apk
     build:
       - export NDK_HOME=$$NDK$$ ANDROID_HOME=$$SDK$$
       - export TARGET_RANLIB=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
