@@ -4,7 +4,7 @@ use std::{path::Path, time::Duration};
 
 use rusqlite::{Connection, OpenFlags, backup::Backup, params};
 
-use crate::db;
+use crate::{db, sharing};
 
 pub fn backup(data_dir: &Path, file: &Path) -> Result<(), String> {
     if file.exists() {
@@ -33,6 +33,7 @@ pub fn restore(data_dir: &Path, file: &Path) -> Result<(), String> {
             statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect()
         })
         .map_err(text)?;
+    let sharing = sharing::Kept::read(&target).map_err(text)?;
     let was_used: bool = target
         .query_row("SELECT EXISTS (SELECT 1 FROM accounts)", [], |row| row.get(0))
         .map_err(text)?;
@@ -51,6 +52,9 @@ pub fn restore(data_dir: &Path, file: &Path) -> Result<(), String> {
             tx.execute("INSERT INTO allowed_emails VALUES (?1, ?2)", params![email, added_at])
                 .map_err(text)?;
         }
+    }
+    if was_used {
+        sharing.apply(&tx).map_err(|error| format!("{error:?}"))?;
     }
     tx.execute_batch("DELETE FROM logins; DELETE FROM links;").map_err(text)?;
     db::renew_epoch(&tx).map_err(text)?;

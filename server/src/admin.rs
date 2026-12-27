@@ -19,6 +19,7 @@ use crate::{
     pages::{self, escape},
     random_token,
     session::Credential,
+    sharing,
 };
 
 const MINUTE: i64 = 60 * 1000;
@@ -412,7 +413,12 @@ pub async fn delete(
         return Ok(problem(StatusCode::BAD_REQUEST, "Cochez la case pour confirmer la suppression."));
     }
     // Everything else goes with the account
-    if state.db().execute("DELETE FROM accounts WHERE id = ?1", [&id])? == 0 {
+    let mut db = state.db();
+    let tx = db.transaction()?;
+    sharing::forget_owner(&tx, &id)?;
+    let deleted = tx.execute("DELETE FROM accounts WHERE id = ?1", [&id])?;
+    tx.commit()?;
+    if deleted == 0 {
         return Ok(unknown());
     }
     Ok(Redirect::to("/admin").into_response())

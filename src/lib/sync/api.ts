@@ -1,4 +1,5 @@
 import type { SyncRequest, SyncResponse } from "./protocol";
+import type { Access, Role, Share, SharedBoard } from "./sharing";
 
 export type FailureReason =
   | "unreachable"
@@ -7,6 +8,10 @@ export type FailureReason =
   | "outdated"
   | "too_large"
   | "expired"
+  | "unknown_person"
+  | "already_there"
+  | "too_many_members"
+  | "too_many_requests"
   | "server";
 
 /** A request that failed, with a reason that the interface can explain. */
@@ -25,7 +30,11 @@ const REASONS: Record<number, FailureReason> = {
   403: "forbidden",
   404: "expired",
   426: "outdated",
+  429: "too_many_requests",
 };
+
+/** Errors that the server names more precisely than their status. */
+const NAMED: FailureReason[] = ["unknown_person", "already_there", "too_many_members"];
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -84,7 +93,8 @@ export class Api {
     }
     if (!response.ok) {
       throw new ApiFailure(
-        REASONS[response.status] ?? "server",
+        NAMED.find((name) => name === (data as { error?: string } | null)?.error) ??
+          REASONS[response.status] ?? "server",
         `HTTP ${response.status}`,
       );
     }
@@ -105,5 +115,43 @@ export class Api {
 
   revokeDevice(id: string) {
     return this.request<void>("DELETE", `/api/devices/${id}`);
+  }
+
+  shares() {
+    return this.request<Share[]>("GET", "/api/shares");
+  }
+
+  /** @param role - `null` removes the person. */
+  setMember(boardUid: string, email: string, role: Role | null) {
+    return this.request<Share>("PUT", `/api/boards/${boardUid}/members`, { email, role });
+  }
+
+  setLink(boardUid: string, access: Access, role: Role) {
+    return this.request<Share>("PUT", `/api/boards/${boardUid}/link`, { access, role });
+  }
+
+  removeLink(boardUid: string) {
+    return this.request<Share>("DELETE", `/api/boards/${boardUid}/link`);
+  }
+
+  openShared(token: string) {
+    return this.request<SharedBoard>("POST", "/api/shared", { token });
+  }
+
+  joinShared(token: string) {
+    return this.request<{ board_uid: string }>("POST", "/api/shared/join", { token });
+  }
+}
+
+/** Only gives access to the board of a public link. */
+export class GuestApi extends Api {
+  constructor(serverUrl: string, private shareToken: string, fetch: Fetch) {
+    super(serverUrl, null, fetch);
+  }
+
+  sync(request: SyncRequest) {
+    return this.request<SyncResponse>("POST", "/api/shared/sync", {
+      token: this.shareToken, ...request,
+    });
   }
 }

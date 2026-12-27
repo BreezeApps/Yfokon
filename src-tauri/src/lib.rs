@@ -7,6 +7,8 @@ fn set_webkit_env() {
 }
 
 #[cfg(desktop)]
+mod login_return;
+#[cfg(desktop)]
 mod window_position;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -25,7 +27,19 @@ pub fn run() {
         builder = builder
             .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(flags).build())
             .plugin(window_position::plugin())
+            .manage(login_return::LoginReturn::default())
+            .invoke_handler(tauri::generate_handler![
+                login_return::listen_for_login,
+                login_return::wait_for_login,
+                login_return::stop_waiting_for_login,
+            ])
             .setup(|app| Ok(window_position::restore_and_show(app.handle())?));
+    }
+
+    #[cfg(mobile)]
+    {
+        // yfokon:// brings the user back to the app after the login
+        builder = builder.plugin(tauri_plugin_deep_link::init());
     }
 
     builder

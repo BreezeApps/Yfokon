@@ -38,7 +38,7 @@ pub fn page(status: StatusCode, body: &str) -> Response {
 :root {{ color-scheme: light dark; }}
 body {{ font: 1.1rem/1.5 system-ui, sans-serif; max-width: 28rem; margin: 12vh auto; padding: 0 1.25rem; }}
 .code {{ font-size: 2.25rem; font-weight: 700; letter-spacing: .3em; margin: 1rem 0; }}
-button {{ font: inherit; font-weight: 600; padding: .7rem 1.4rem; border: 0; border-radius: .5rem; background: #155dfc; color: #fff; cursor: pointer; }}
+button, .button {{ display: inline-block; text-decoration: none; font: inherit; font-weight: 600; padding: .7rem 1.4rem; border: 0; border-radius: .5rem; background: #155dfc; color: #fff; cursor: pointer; }}
 main.wide {{ font-size: 1rem; overflow-wrap: anywhere; max-width: 44rem; margin: 0 auto; }}
 body:has(main.wide) {{ max-width: 44rem; margin: 2rem auto; }}
 .wide h2 {{ font-size: 1.15rem; margin: 2.5rem 0 .5rem; }}

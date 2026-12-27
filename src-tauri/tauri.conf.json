@@ -23,6 +23,11 @@
       "csp": null
     }
   },
+  "plugins": {
+    "deep-link": {
+      "mobile": [{ "scheme": ["yfokon"], "host": "login" }]
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["deb", "rpm", "nsis", "msi", "app", "dmg"],

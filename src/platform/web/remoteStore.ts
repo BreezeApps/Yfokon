@@ -135,7 +135,7 @@ export class RemoteStore implements DataStore {
 
   /* ==================== BOARDS ==================== */
   private toBoard = (row: RemoteBoard): Board => ({
-    id: this.idOf(row.uid), name: row.name, color: row.color,
+    id: this.idOf(row.uid), uid: row.uid, name: row.name, color: row.color,
   });
 
   async createBoard({ name, color }: Board): Promise<number> {

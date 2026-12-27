@@ -18,6 +18,8 @@ import ContextMenu from "./components/contextMenu";
 import { OnBoarding } from "./components/OnBoarding";
 import { exportPdf } from "./lib/exportPdf";
 import { type Board } from "./lib/types/Board";
+import { ShareDialog } from "./components/ShareDialog";
+import { useShares } from "./Hooks/useShares";
 import { Button } from "./components/ui/button";
 
 function displayBoardMenu(event: React.MouseEvent, boardId: number) {
@@ -76,10 +78,15 @@ function App({
   >(undefined);
   const [allBoards, setAllBoards] = useState<Board[]>([]);
   const [isEmpty, setIsEmpty] = useState<boolean>(false);
+  const [sharedBoard, setSharedBoard] = useState<Board | null>(null);
   const tooltip = useRef<TaskTooltipHandle>(null);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
   const sync = useSync(dbService, reload);
+  const isGuest = sync.guestRole !== null;
+  const { shareOf, roleOf, replace } = useShares(sync.sharing, sync.guestRole, allBoards);
+  const openBoard = allBoards.find((board) => board.id === currentBoard);
+  const readOnly = roleOf(openBoard) === "read";
 
   async function reloadDatabase() {
     await reloadDb();
@@ -160,17 +167,23 @@ function App({
       // )
       // setEditBoardInfo({ id: boardId, name: board?.name === undefined ? "" : board.name });
       // setShowModal(true);
+    } else if (id === "share") {
+      setSharedBoard(allBoards.find((board) => board.id === boardId) ?? null);
     } else if (id === "delete") {
+      const board = allBoards.find((board) => board.id === boardId);
+      const isMine = roleOf(board) === "owner";
       const nbOfBoards = allBoards.length;
-      if (nbOfBoards <= 1) {
+      if (isMine && nbOfBoards <= 1) {
         message(t("Cant_Delete_Tab"));
         return;
       }
+      const question = t("Are_Sure", { type: t("tab"), title: board?.name });
       const deleteConfirm = await confirm(
-        t("Are_Sure", {
-          type: t("tab"),
-          title: allBoards.find((board) => board.id === boardId)?.name,
-        }),
+        !isMine
+          ? t("Share_Leave_Confirm", { name: board?.name })
+          : shareOf(board)?.members.length
+            ? `${question} ${t("Share_Delete_For_All")}`
+            : question,
       );
       if (deleteConfirm) {
         await dbService?.removeBoard(boardId);
@@ -356,6 +369,9 @@ function App({
           handleCreateBoard={handleCreateBoard}
           contextMenu={displayBoardMenu}
           setShowConfig={setShowConfig}
+          isShared={(board) => shareOf(board) !== undefined}
+          readOnly={readOnly}
+          isGuest={isGuest}
         />
       </div>
       {sync.banner(() => setShowConfig(true))}
@@ -365,9 +381,18 @@ function App({
         previousData={editInfo}
         open={showModal}
         setOpen={setShowModal}
+        readOnly={readOnly && infoType !== "board"}
+      />
+      <ShareDialog
+        board={sharedBoard}
+        share={shareOf(sharedBoard ?? undefined)}
+        sharing={sync.sharing}
+        onChange={replace}
+        onClose={() => setSharedBoard(null)}
+        openSettings={() => setShowConfig(true)}
       />
       <div className="flex-1 min-h-0 overflow-auto dark:bg-gray-900 text-gray-900 dark:text-white">
-        {isEmpty && (
+        {isEmpty && !isGuest && (
           <div className="flex flex-col items-center gap-4 p-12 text-center">
             <p className="text-lg">{t("No_Tab")}</p>
             <Button
@@ -379,7 +404,8 @@ function App({
         )}
         <ListContainer
           dbService={dbService}
-          board={allBoards.find((board) => board.id === currentBoard)}
+          board={openBoard}
+          readOnly={readOnly}
           reloadKey={reloadKey}
           reload={reload}
           contextMenuCollection={displayCollectionMenu}
@@ -390,6 +416,9 @@ function App({
       </div>
       <TaskTooltip ref={tooltip} />
       <ContextMenu
+        roleOf={(boardId) => roleOf(allBoards.find((board) => board.id === boardId))}
+        readOnly={readOnly}
+        isGuest={isGuest}
         handleBoardItemClick={handleBoardItemClick}
         handleCollectionItemClick={handleCollectionItemClick}
         handleTaskItemClick={handleTaskItemClick}

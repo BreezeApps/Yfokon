@@ -21,7 +21,7 @@ const board = { uid: "b", name: "Distant", color: null, created_at: 1, content_a
 const fetch = async (url: string, init?: RequestInit) => {
   if (status !== 200) return Response.json({ error: "x" }, { status });
   const path = url.slice(URL_.length);
-  if (path === "/api/link") return Response.json({ id: "i", secret: "s", code: "123456", url: `${URL_}/link` });
+  if (path === "/api/link") return Response.json({ id: "i", secret: "s", url: `${URL_}/link` });
   if (path === "/api/link/token") return Response.json({ token: "t", email: "moi", account_id: "a" });
   if (path === "/api/me") return Response.json({ account_id: "a", email: "moi", rev: 1, empty });
   if (path === "/api/devices") return Response.json([{ id: "d1", name: "PC", current: true, created_at: 0, last_used_at: 0 }]);
@@ -40,6 +40,7 @@ function create() {
     loadLogin: async () => saved,
     saveLogin: async (login) => { saved = login; },
     openUrl: async () => {},
+    listen: async () => ({ returnTo: "5000", wait: async () => "g", stop: () => {} }),
     backup: async () => { backups++; return "/sauvegarde.yfdb"; },
     onNews: () => { news++; },
     wait: async () => {},
@@ -74,7 +75,7 @@ describe("SyncService", () => {
 
   test("an unused device takes the account without any question", async () => {
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     expect(service.status).toMatchObject({ state: "linked", email: "moi", serverUrl: URL_, failure: null });
     expect(await names()).toEqual(["Distant"]);
     expect(saved).toEqual({ serverUrl: URL_, token: "t", email: "moi", accountId: "a" });
@@ -86,7 +87,7 @@ describe("SyncService", () => {
     empty = true;
     await useReal();
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     expect(requests[0].boards.length).toBe(3);
     expect(backups).toBe(0);
     service.stop();
@@ -95,7 +96,7 @@ describe("SyncService", () => {
   test("with data on both sides, asks first and touches nothing", async () => {
     await useReal();
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     expect(service.status.state).toBe("choose");
     expect(requests).toEqual([]);
     expect((await names()).length).toBe(3);
@@ -109,7 +110,7 @@ describe("SyncService", () => {
   ] as const)("%s: makes a copy, then links", async (choice, expected) => {
     await useReal();
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     await service.choose(choice);
     expect(backups).toBe(1);
     expect(service.status).toMatchObject({ state: "linked", backupPath: "/sauvegarde.yfdb" });
@@ -122,7 +123,7 @@ describe("SyncService", () => {
   test("no copy, no replacement", async () => {
     await useReal();
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     vi.spyOn(service["options"], "backup").mockRejectedValue(new Error("disk full"));
     await service.choose("keep_account");
     expect(service.status.state).toBe("choose");
@@ -132,7 +133,7 @@ describe("SyncService", () => {
 
   test("a failure is shown, then disappears with the next success", async () => {
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     status = 500;
     await service.syncNow();
     expect(service.status).toMatchObject({ state: "linked", failure: "server" });
@@ -144,7 +145,7 @@ describe("SyncService", () => {
 
   test("a revoked device keeps its data and asks to log in again", async () => {
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     status = 401;
     await service.syncNow();
     expect(service.status).toMatchObject({ state: "disconnected", serverUrl: URL_ });
@@ -153,7 +154,7 @@ describe("SyncService", () => {
     // Logging in again resumes: no question, no copy
     status = 200;
     await useReal();
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     expect(service.status.state).toBe("linked");
     expect(await names()).toEqual(["Distant", "Vrai"]);
     service.stop();
@@ -171,7 +172,7 @@ describe("SyncService", () => {
 
   test("resumes after a restart of the app", async () => {
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     service.stop();
     service = create();
     await service.start(true);
@@ -182,7 +183,7 @@ describe("SyncService", () => {
 
   test("a local change is sent by itself", async () => {
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     const before = requests.length;
     await useReal();
     await vi.waitFor(() => expect(requests.length).toBeGreaterThan(before), { timeout: 2000 });
@@ -192,7 +193,7 @@ describe("SyncService", () => {
 
   test("closing the app right after a change still sends it", async () => {
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     await useReal();
     await service.flush();
     expect(last().boards[0].name).toBe("Vrai");
@@ -204,7 +205,7 @@ describe("SyncService", () => {
 
   test("logging out keeps the data, even offline", async () => {
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     status = 500;
     await service.disconnect();
     expect(service.status.state).toBe("off");
@@ -216,7 +217,7 @@ describe("SyncService", () => {
   test("a second click changes nothing while a choice is applied", async () => {
     await useReal();
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     const first = service.choose("keep_account");
     expect(service.status).toMatchObject({ state: "choose", busy: true });
     await Promise.all([first, service.choose("keep_account"), service.disconnect()]);
@@ -228,7 +229,7 @@ describe("SyncService", () => {
   test("a failed choice can be made again", async () => {
     await useReal();
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     status = 500;
     await service.choose("merge");
     expect(service.status).toMatchObject({ state: "choose", busy: false, failure: "server" });
@@ -242,7 +243,7 @@ describe("SyncService", () => {
     const opened: string[] = [];
     service["options"].openUrl = async (url) => { opened.push(url); };
     await service.start(true);
-    await Promise.all([service.connect(URL_, "PC"), service.connect(URL_, "PC")]);
+    await Promise.all([service.connect(URL_), service.connect(URL_)]);
     expect(opened.length).toBe(1);
     service.stop();
   });
@@ -250,7 +251,7 @@ describe("SyncService", () => {
   test("giving up the copy gives up the choice", async () => {
     await useReal();
     await service.start(true);
-    await service.connect(URL_, "PC");
+    await service.connect(URL_);
     service["options"].backup = async () => null;
     await service.choose("keep_account");
     expect(service.status).toMatchObject({ state: "choose", busy: false, failure: null });

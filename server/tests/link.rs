@@ -117,3 +117,55 @@ async fn tokens_are_never_stored_as_is() {
     assert_eq!(stored.len(), 2);
     assert!(!stored.contains(&token));
 }
+
+async fn returning_link(server: &TestServer, return_to: &str) -> Value {
+    let body = json!({ "device_name": "PC", "return_to": return_to });
+    server.post("/api/link", body).await.json().await.unwrap()
+}
+
+#[tokio::test]
+async fn the_browser_gives_the_hand_back_to_the_app() {
+    let server = TestServer::start().await;
+    let cookie = server.login(EMAIL).await;
+    for (return_to, start) in [("49152", "http://127.0.0.1:49152/?"), ("app", "yfokon://login?")] {
+        let link = returning_link(&server, return_to).await;
+        assert!(link["code"].is_null());
+        let id = link["id"].as_str().unwrap();
+        let page = server.get(&format!("/link?id={id}"), &cookie).await;
+        // Mobile browsers need a tap
+        assert_eq!(page.headers().contains_key(header::REFRESH), return_to != "app");
+        let html = page.text().await.unwrap().replace("&amp;", "&");
+        let url = html.split("href=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(url.starts_with(start), "{url}");
+        let grant = &query(url)["grant"];
+
+        // Whoever started the request gets nothing without what the browser received
+        assert_eq!(ask_token(&server, &link).await.0, StatusCode::NOT_FOUND);
+        let ask = |secret: &Value, grant: &str| {
+            server.post("/api/link/token", json!({ "id": id, "secret": secret, "grant": grant }))
+        };
+        assert_eq!(ask(&link["secret"], "faux").await.status(), StatusCode::NOT_FOUND);
+        assert_eq!(ask(&json!("faux"), grant).await.status(), StatusCode::NOT_FOUND);
+        assert_eq!(ask(&link["secret"], grant).await.status(), StatusCode::OK);
+        assert_eq!(ask(&link["secret"], grant).await.status(), StatusCode::NOT_FOUND);
+    }
+}
+
+#[tokio::test]
+async fn a_returning_link_cannot_be_confirmed_without_a_grant() {
+    let server = TestServer::start().await;
+    let cookie = server.login(EMAIL).await;
+    let link = returning_link(&server, "49152").await;
+    let id = link["id"].as_str().unwrap();
+    assert_eq!(server.confirm(&cookie, id).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(ask_token(&server, &link).await.0, StatusCode::ACCEPTED);
+}
+
+#[tokio::test]
+async fn the_grant_never_goes_to_another_address() {
+    let server = TestServer::start().await;
+    for bad in ["80", "99999", "https://evil.fr", "1234@evil.fr", ""] {
+        let body = json!({ "device_name": "PC", "return_to": bad });
+        assert_eq!(server.post("/api/link", body).await.status(), StatusCode::BAD_REQUEST, "{bad}");
+    }
+}

@@ -8,9 +8,10 @@ import {
 } from "./api";
 import { syncOnce } from "./engine";
 import { type LinkChoice } from "./localSync";
-import { login } from "./login";
+import { guessDeviceName, login, type LoginReturn } from "./login";
 import { PROTOCOL } from "./protocol";
 import { Scheduler } from "./scheduler";
+import type { Share, SharingActions } from "./sharing";
 
 /** What lets this device in. Kept in the app's configuration, never in the database file. */
 export type SavedLogin = {
@@ -22,8 +23,8 @@ export type SavedLogin = {
 
 export type SyncStatus =
   | { state: "off"; failure: FailureReason | null }
-  /** Waiting for the user to confirm the code in their browser. */
-  | { state: "connecting"; code: string | null }
+  /** Waiting for the user to log in with their browser. */
+  | { state: "connecting"; inBrowser: boolean }
   /** Both the device and the account hold data. */
   | {
       state: "choose";
@@ -57,6 +58,8 @@ type Options = {
   loadLogin: () => Promise<SavedLogin | null>;
   saveLogin: (login: SavedLogin | null) => Promise<void>;
   openUrl: (url: string) => Promise<void>;
+  /** Gets ready for the return of the browser after the login. */
+  listen: () => Promise<LoginReturn>;
   /**
    * Copies the database. Returns the path of the copy, empty when the user chose it, or `null` if
    * they gave up.
@@ -174,19 +177,22 @@ export class SyncService {
   }
 
   /** Links this device through the browser. The status tells how it goes. */
-  async connect(serverUrl: string, deviceName: string) {
+  async connect(serverUrl: string) {
     if (this.connecting) return;
     const abort = new AbortController();
     this.connecting = abort;
-    this.setStatus({ state: "connecting", code: null });
+    this.setStatus({ state: "connecting", inBrowser: false });
     try {
       const { token, email, account_id } = await login({
         fetch: this.options.fetch,
         serverUrl,
-        deviceName,
+        deviceName: guessDeviceName(),
         signal: abort.signal,
-        onCode: (code) => this.setStatus({ state: "connecting", code }),
-        openUrl: this.options.openUrl,
+        listen: this.options.listen,
+        openUrl: async (url) => {
+          this.setStatus({ state: "connecting", inBrowser: true });
+          await this.options.openUrl(url);
+        },
         wait: this.options.wait,
       });
       await this.setLogin({ serverUrl, token, email, accountId: account_id });
@@ -311,6 +317,20 @@ export class SyncService {
 
   async revokeDevice(id: string) {
     if (this.saved) await this.api(this.saved).revokeDevice(id);
+  }
+
+  /** The sharing of the boards. The server must know a board before it can be shared. */
+  readonly sharing: SharingActions = {
+    list: async () => (this.saved ? await this.api(this.saved).shares() : []),
+    setMember: (uid, email, role) => this.share((api) => api.setMember(uid, email, role)),
+    setLink: (uid, access, role) => this.share((api) => api.setLink(uid, access, role)),
+    removeLink: (uid) => this.share((api) => api.removeLink(uid)),
+  };
+
+  private async share(action: (api: Api) => Promise<Share>): Promise<Share> {
+    if (!this.saved) throw new ApiFailure("unauthorized");
+    await this.syncNow();
+    return await action(this.api(this.saved));
   }
 
   /** Logs this device out. Its data stays. */

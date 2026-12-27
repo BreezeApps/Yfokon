@@ -72,7 +72,7 @@ Les builds seront créés dans le dossier `src-tauri/target/release/bundle`.
     - Choisir l'emplacement de la base de données.
     - Sauvegarder la base de données.
 - Version : surveillance de l'existence d'une version plus récente de l'application Yfokon. Yfokon vous propose une mise à jour automatique de l'application directement depuis le site Github.
-- **Synchronisation (facultative) :** en reliant vos appareils à un [serveur Yfokon](server/README.md) que vous installez, vous retrouvez les mêmes tâches sur PC, sur Android et dans un navigateur. Sans serveur, tout reste sur votre appareil.
+- **Synchronisation (facultative) :** en reliant vos appareils à un [serveur Yfokon](server/README.md) que vous installez, vous retrouvez les mêmes tâches sur PC, sur Android et dans un navigateur. Vous pouvez aussi partager un onglet, avec une personne ou par un lien. Sans serveur, tout reste sur votre appareil.
 - **Multi-plateforme :** Compatible avec Windows, Linux et Android.
 
 ## 🖼️ Aperçu

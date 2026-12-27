@@ -4,6 +4,7 @@ import { load } from "@tauri-apps/plugin-store";
 import { type DatabaseService } from "@/lib/db/dbClass";
 import { SyncService, type SavedLogin } from "@/lib/sync/syncService";
 import { backupBeforeLink } from "./backup";
+import { listenForLogin } from "./loginReturn";
 
 const KEY = "syncLogin";
 
@@ -20,6 +21,7 @@ export function createSyncService(data: DatabaseService, onNews: () => void) {
     data,
     fetch,
     openUrl,
+    listen: listenForLogin,
     saveLogin,
     loadLogin: async () =>
       (await (await load("config.json")).get<SavedLogin>(KEY)) ?? null,

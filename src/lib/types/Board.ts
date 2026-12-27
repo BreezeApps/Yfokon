@@ -12,6 +12,8 @@ type Board = {
     id: number,
     name: string,
     color: string | null
+    /** The same on every device, unlike the id. */
+    uid?: string
 }
 
 export type { Board };

@@ -261,7 +261,9 @@ async fn useless_statistics_are_exact() {
 /// Makes the database look like the one of the first version.
 fn downgrade(file: &std::path::Path) {
     Connection::open(file).unwrap()
-        .execute_batch("DROP TABLE IF EXISTS allowed_emails; PRAGMA user_version = 1;").unwrap();
+        .execute_batch("DROP TABLE allowed_emails; DROP TABLE shares; DROP TABLE share_links;
+             ALTER TABLE links DROP COLUMN return_to; ALTER TABLE links DROP COLUMN grant_hash;
+             PRAGMA user_version = 1;").unwrap();
 }
 
 #[test]

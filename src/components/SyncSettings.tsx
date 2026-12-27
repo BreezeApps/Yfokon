@@ -8,16 +8,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
-function guessDeviceName(): string {
-  const agent = navigator.userAgent;
-  if (/Android/i.test(agent)) return "Android";
-  if (/iPhone|iPad/i.test(agent)) return "iOS";
-  if (/Windows/i.test(agent)) return "Windows";
-  if (/Macintosh/i.test(agent)) return "Mac";
-  return "Linux";
-}
-
-function Failure({ reason }: { reason: string | null }) {
+export function Failure({ reason }: { reason: string | null }) {
   const { t } = useTranslation();
   if (!reason) return null;
   return (
@@ -38,13 +29,12 @@ function ConnectForm({
 }) {
   const { t } = useTranslation();
   const [url, setUrl] = useState(defaultUrl);
-  const [name, setName] = useState(guessDeviceName);
   const [invalid, setInvalid] = useState(false);
 
   function connect() {
     const serverUrl = toServerUrl(url);
     setInvalid(serverUrl === null);
-    if (serverUrl) service.connect(serverUrl, name);
+    if (serverUrl) service.connect(serverUrl);
   }
 
   return (
@@ -57,29 +47,18 @@ function ConnectForm({
         connect();
       }}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="sync-url">{t("Sync_Server")}</Label>
-          <Input
-            id="sync-url"
-            type="url"
-            inputMode="url"
-            autoCapitalize="none"
-            placeholder="https://"
-            value={url}
-            aria-invalid={invalid}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="sync-device">{t("Sync_Device_Name")}</Label>
-          <Input
-            id="sync-device"
-            maxLength={60}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
+      <div className="space-y-2">
+        <Label htmlFor="sync-url">{t("Sync_Server")}</Label>
+        <Input
+          id="sync-url"
+          type="url"
+          inputMode="url"
+          autoCapitalize="none"
+          placeholder={t("Sync_Server_Example")}
+          value={url}
+          aria-invalid={invalid}
+          onChange={(e) => setUrl(e.target.value)}
+        />
       </div>
       {invalid && <Failure reason="address" />}
       <div className="flex flex-wrap gap-2">
@@ -164,10 +143,7 @@ function Content({ service, status }: { service: SyncService; status: SyncStatus
     case "connecting":
       return (
         <>
-          <p>{t(status.code ? "Sync_Check_Code" : "Sync_Contacting")}</p>
-          {status.code && (
-            <p className="text-3xl font-bold tracking-[0.3em]">{status.code}</p>
-          )}
+          <p role="status">{t(status.inBrowser ? "Sync_In_Browser" : "Sync_Contacting")}</p>
           <Button type="button" variant="outline" onClick={() => service.cancelConnect()}>
             {t("Cancel")}
           </Button>

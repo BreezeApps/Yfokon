@@ -26,6 +26,7 @@
     "@react-pdf/renderer": "^4.9.0",
     "@react-pdf/types": "^2.14.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/plugin-deep-link": "^2.6.3",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "2.8.0",
     "@tauri-apps/plugin-http": "2.10.0",

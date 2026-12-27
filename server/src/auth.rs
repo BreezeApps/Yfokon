@@ -25,7 +25,7 @@ use crate::{
     limiter::ClientIp,
     now_ms,
     pages::{self, Text},
-    random_token,
+    random_token, sharing,
     session::{self, Credential},
 };
 
@@ -257,8 +257,9 @@ pub async fn callback(
         let user = identify(&state, code, Nonce::new(nonce), PkceCodeVerifier::new(verifier)).await?;
         let email = check_email(&state, &user)?;
 
-        let db = state.db();
+        let mut db = state.db();
         let account = find_or_create_account(&db, &state.config.oidc_issuer, &user.sub, &email)?;
+        sharing::claim(&mut db, &account, &email)?;
         let token = session::create(&db, &account, "session", "")?;
         let cookies = AppendHeaders([
             (header::SET_COOKIE, session::session_cookie(&state.config, &token)),

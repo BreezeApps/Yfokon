@@ -37,6 +37,8 @@ type ModalFormProps = {
   setOpen?: (open: boolean) => void;
   id?: string;
   classname?: string;
+  /** Only shows the details. */
+  readOnly?: boolean;
 };
 
 /* The above code is a React component for a modal form. It is used to create or modify
@@ -50,6 +52,7 @@ export function ModalForm({
   setOpen,
   id,
   classname,
+  readOnly = false,
 }: ModalFormProps) {
   const { t } = useTranslation();
   const [innerOpen, setInnerOpen] = useState(false);
@@ -166,90 +169,96 @@ export function ModalForm({
           className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg max-h-[calc(100dvh-1rem)] overflow-y-auto w-[calc(100%-2rem)] sm:max-w-lg"
         >
           <Dialog.Title className="text-lg font-bold">
-            {t(
-              previousData !== undefined
-                ? type === "task"
-                  ? "Modify_a_Task"
-                  : type === "collection"
-                  ? "Modify_a_List"
-                  : "Modify_a_Tab"
-                : type === "task"
-                ? "Add_a_Task"
-                : type === "collection"
-                ? "Add_a_List"
-                : "Add_a_Tab"
-            )}
-          </Dialog.Title>
-
-          <div className="mt-4">
-            <Label className="mb-2">{t("Name")}</Label>
-            <Input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full"
-            />
-          </div>
-          {type === "task" && (
-            <div className="mt-4">
-              <Label className="mb-2">{t("Description")}</Label>
-              <Textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full"
-              />
-            </div>
-          )}
-          {type === "task" && (
-            <div className="mt-4">
-              <Label className="mb-2">{t("Date")}</Label>
-              <DateTimePicker value={date} onChange={setDate} />
-              {date && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDate(null)}
-                >
-                  {t("Clear_Date")}
-                </Button>
-              )}
-            </div>
-          )}
-
-          {type !== "task" && (
-            <div className="mt-4">
-              <Label className="mb-2">{t("Color")}</Label>
-              <Input
-                type="color"
-                value={color ? color : "#000000"}
-                onChange={(e) => setColor(e.target.value)}
-                className="w-full h-10"
-              />
-            </div>
-          )}
-
-          <div className="mt-6 flex flex-col sm:flex-row justify-end gap-2">
-            <Dialog.Close asChild>
-              <Button variant={"secondary"} className="w-full sm:w-auto">{t("Cancel")}</Button>
-            </Dialog.Close>
-            <Dialog.Close asChild>
-              <Button onClick={handleSubmit} className="w-full sm:w-auto">
-                {t(
+            {readOnly
+              ? name
+              : t(
                   previousData !== undefined
                     ? type === "task"
-                      ? "Modify_the_Task"
+                      ? "Modify_a_Task"
                       : type === "collection"
-                      ? "Modify_the_List"
-                      : "Modify_the_Tab"
+                      ? "Modify_a_List"
+                      : "Modify_a_Tab"
                     : type === "task"
                     ? "Add_a_Task"
                     : type === "collection"
                     ? "Add_a_List"
                     : "Add_a_Tab"
                 )}
-              </Button>
+          </Dialog.Title>
+
+          <fieldset disabled={readOnly} className="contents">
+            <div className="mt-4">
+              <Label className="mb-2">{t("Name")}</Label>
+              <Input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full"
+              />
+            </div>
+            {type === "task" && (
+              <div className="mt-4">
+                <Label className="mb-2">{t("Description")}</Label>
+                <Textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+            )}
+            {type === "task" && (
+              <div className="mt-4">
+                <Label className="mb-2">{t("Date")}</Label>
+                <DateTimePicker value={date} onChange={setDate} />
+                {date && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDate(null)}
+                  >
+                    {t("Clear_Date")}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {type !== "task" && (
+              <div className="mt-4">
+                <Label className="mb-2">{t("Color")}</Label>
+                <Input
+                  type="color"
+                  value={color ? color : "#000000"}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="w-full h-10"
+                />
+              </div>
+            )}
+          </fieldset>
+
+          <div className="mt-6 flex flex-col sm:flex-row justify-end gap-2">
+            <Dialog.Close asChild>
+              <Button variant={"secondary"} className="w-full sm:w-auto">{t(readOnly ? "Share_Close" : "Cancel")}</Button>
             </Dialog.Close>
+            {!readOnly && (
+              <Dialog.Close asChild>
+                <Button onClick={handleSubmit} className="w-full sm:w-auto">
+                  {t(
+                    previousData !== undefined
+                      ? type === "task"
+                        ? "Modify_the_Task"
+                        : type === "collection"
+                        ? "Modify_the_List"
+                        : "Modify_the_Tab"
+                      : type === "task"
+                      ? "Add_a_Task"
+                      : type === "collection"
+                      ? "Add_a_List"
+                      : "Add_a_Tab"
+                  )}
+                </Button>
+              </Dialog.Close>
+            )}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
