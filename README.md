@@ -7,17 +7,17 @@
 ![Website](https://img.shields.io/badge/Website-https://breezeapps.marvideo.fr/Yfokon-0a0a0a?style=flat-square&logo=google-chrome&link=https://breezeapps.github.io/Yfokon/)
 ![GitHub Downloads](https://img.shields.io/github/downloads/BreezeApps/Yfokon/total?label=Number%20of%20downloads)
 
-**Yfokon** est une application développée en **Tauri** qui permet de créer et gérer simplement des listes de tâches. L’application est disponible pour Windows, Linux et Android.
+**Yfokon** est une application développée en **Tauri** qui permet de créer et gérer des listes de tâches. L’application est disponible pour Windows, Linux et Android.
 
 ## 📥 Installation
-Pour utiliser l'application, rendez-vous directement sur [https://breezeapps.marvideo.fr/yfokon/](https://breezeapps.marvideo.fr/yfokon/) ou sur [Github Release](https://github.com/BreezeApps/Yfokon/releases/latest) pour télécharger la version adaptée à votre système.
+Pour utiliser l'application, rendez-vous sur [https://breezeapps.marvideo.fr/yfokon/](https://breezeapps.marvideo.fr/yfokon/) ou sur [Github Release](https://github.com/BreezeApps/Yfokon/releases/latest) pour télécharger la version adaptée à votre système.
 
 ## 🤝 Contribuer
-Nous accueillons les contributions ! Suivez les étapes ci-dessous pour mettre en place le projet en local, explorer le code et proposer des améliorations.
+Suivez les étapes ci-dessous pour mettre en place le projet en local, explorer le code et proposer des améliorations.
 
 ### Cloner le projet
 Assurez-vous d’avoir [Git](https://git-scm.com) et [Node.js](https://nodejs.org/fr/) ainsi que [Tauri](https://tauri.app/v1/guides/getting-started/prerequisites/) installés.
-Et les [prerequis](https://tauri.app/v1/guides/getting-started/prerequisites/#setting-up-mobile) pour mobile si vous le souhaitez.
+Et les [prérequis](https://tauri.app/v1/guides/getting-started/prerequisites/#setting-up-mobile) pour mobile si vous le souhaitez.
 
 ```bash
 # Cloner le dépôt
@@ -53,8 +53,8 @@ Les builds seront créés dans le dossier `src-tauri/target/release/bundle`.
 
 ## 🚀 Fonctionnalités
 - **Gestion de listes de tâches :**
-- Sécurité : Yfokon est une application qui fonctionne sur votre ordinateur, pas sur un serveur externe. Pas d'inscription, pas de données en balade.
-- Simplicité : Yfokon se concentre sur les fonctions essentielles ; pas de gadget inutile.
+- Sécurité : vos tâches restent sur votre appareil, sauf si vous le reliez à un serveur Yfokon.
+- Simplicité : Yfokon se concentre sur les fonctions essentielles.
 - Yfokon permet de :
   - Créer, supprimer et mettre à jour des listes de tâches regroupées dans un onglet.
   - Créer, supprimer et mettre à jour les onglets.
@@ -71,7 +71,6 @@ Les builds seront créés dans le dossier `src-tauri/target/release/bundle`.
  Les données sont gérées dans une base de données au format SQLite. Vous pouvez :
     - Choisir l'emplacement de la base de données.
     - Sauvegarder la base de données.
-- Version : surveillance de l'existence d'une version plus récente de l'application Yfokon. Yfokon vous propose une mise à jour automatique de l'application directement depuis le site Github.
 - **Synchronisation (facultative) :** en reliant vos appareils à un [serveur Yfokon](server/README.md) que vous installez, vous retrouvez les mêmes tâches sur PC, sur Android et dans un navigateur. Vous pouvez aussi partager un onglet, avec une personne ou par un lien. Sans serveur, tout reste sur votre appareil.
 - **Multi-plateforme :** Compatible avec Windows, Linux et Android.
 
@@ -90,4 +89,4 @@ Les builds seront créés dans le dossier `src-tauri/target/release/bundle`.
 ![CSS3](https://img.shields.io/badge/CSS3-%231572B6.svg?style=flat-square&logo=css3&logoColor=white)
 
 ## 📝 Licence
-Ce projet est sous licence Creative Commons BY-NC-SA- voir le fichier [LICENSE](LICENSE) pour plus de détails.
+Ce projet est sous licence Creative Commons BY-NC 4.0 : voir le fichier [LICENSE](LICENSE) pour plus de détails.

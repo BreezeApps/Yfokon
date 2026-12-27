@@ -86,13 +86,13 @@ Supprimer un onglet qu'on a reçu, c'est seulement le quitter. Quand son propri�
 Connectez-vous avec une adresse de `ADMIN_EMAILS` et ouvrez `https://taches.exemple.fr/admin`. Vous pouvez y :
 
 - autoriser une personne ou retirer son accès, sans redémarrer ;
-- voir ses appareils, les déconnecter, ou supprimer son compte, avec les onglets qu'il partage ;
+- voir ses appareils, les déconnecter, ou supprimer son compte, avec les onglets qu'elle partage ;
 - voir la taille de la base, la compacter et télécharger une sauvegarde ;
 - consulter des statistiques parfaitement inutiles.
 
 La page ne montre jamais le contenu des tâches, mais la sauvegarde les contient toutes. Les administrateurs se changent uniquement dans `compose.yml`.
 
-Avec `OIDC_TRUST_EMAIL=true`, vérifiez que personne ne peut choisir librement son adresse dans le SSO : il suffirait de prendre la vôtre pour devenir administrateur.
+Avec `OIDC_TRUST_EMAIL=true`, vérifiez que personne ne peut choisir son adresse dans le SSO : il suffirait de prendre la vôtre pour devenir administrateur.
 
 ## Sauvegarder et restaurer
 
@@ -104,7 +104,7 @@ docker compose cp yfokon:/data/sauvegarde.db .
 docker compose exec yfokon /yfokon-server restore /data/sauvegarde.db
 ```
 
-Ne copiez pas directement `yfokon-server.db` : la copie pourrait être incomplète. Après une restauration, les appareils renvoient ce qu'ils ont. Des éléments supprimés depuis la sauvegarde peuvent réapparaître. La liste des personnes autorisées depuis l'administration reste celle d'avant la restauration, sauf sur un serveur neuf.
+Ne copiez pas `yfokon-server.db` : la copie pourrait être incomplète. Après une restauration, les appareils renvoient ce qu'ils ont. Des éléments supprimés depuis la sauvegarde peuvent réapparaître. La liste des personnes autorisées depuis l'administration reste celle d'avant la restauration, sauf sur un serveur neuf.
 
 ## Retirer un accès
 
