@@ -16,7 +16,10 @@ test("the Android version code follows the version", () => {
 });
 
 test.each(["en-US", "fr-FR"])("the %s store listing is complete", (locale) => {
-  expect(existsSync(`${listing}/${locale}/changelogs/${versionCode}.txt`)).toBe(true);
+  // One number per architecture, see app/build.gradle.kts
+  for (const rank of [1, 2, 3, 4]) {
+    expect(existsSync(`${listing}/${locale}/changelogs/${versionCode * 10 + rank}.txt`)).toBe(true);
+  }
   // Longer texts are cut by F-Droid
   expect(readFileSync(`${listing}/${locale}/short_description.txt`, "utf8").trim().length).toBeLessThanOrEqual(80);
 });
@@ -26,11 +29,15 @@ test("GitHub and F-Droid build with the same tools", () => {
   const github = readFileSync(".github/actions/android-setup/action.yml", "utf8");
   // F-Droid wraps the long lines
   const fdroid = readFileSync("fdroid/fr.breezeapps.yfokon.yml", "utf8").replace(/\n {8}(?=\S)/g, " ");
+  // The recipe has one build per architecture: every value must agree, and the targets add up
+  const values = (text: string, tool: RegExp) => [
+    ...new Set([...text.matchAll(tool)].flatMap((match) => match[1].split(" "))),
+  ].sort();
   const tools = (text: string, pnpm: RegExp, ndk: RegExp) =>
-    [pnpm, ndk, /rustup default ([\d.]+)/, /rustup target add (.+)/].map((tool) => tool.exec(text)?.[1]);
-  const expected = tools(fdroid, /pnpm@([\d.]+)/, /ndk: ([\d.]+)/);
-  expect(expected).not.toContain(undefined);
-  expect(tools(github, /version: ([\d.]+)/, /ndk;([\d.]+)/)).toEqual(expected);
+    [pnpm, ndk, /rustup default ([\d.]+)/g, /rustup target add (.+)/g].map((tool) => values(text, tool));
+  const expected = tools(fdroid, /pnpm@([\d.]+)/g, /ndk: ([\d.]+)/g);
+  expect(expected.map((found) => found.length)).toEqual([1, 1, 1, 4]);
+  expect(tools(github, / version: ([\d.]+)/g, /ndk;([\d.]+)/g)).toEqual(expected);
 });
 
 test("the build date is the date of the commit", () => {

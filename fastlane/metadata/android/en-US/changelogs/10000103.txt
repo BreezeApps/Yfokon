@@ -1,0 +1,1 @@
+* Android: one APK per architecture, about four times smaller

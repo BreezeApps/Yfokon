@@ -56,12 +56,12 @@ La fiche (textes, icône, nouveautés) est dans `fastlane/metadata/android/`, et
 
 À chaque version :
 1. Dans `src-tauri/tauri.conf.json`, changer `version` et `bundle.android.versionCode` (`1.2.3` donne `1002003`), ainsi que `version` dans `package.json`.
-2. Décrire les nouveautés dans `changelogs/<versionCode>.txt`, en français et en anglais. `pnpm test` signale un oubli.
+2. Décrire les nouveautés dans `changelogs/`, en français et en anglais. Chaque architecture a son APK et son numéro, donc son fichier : `1.2.3` donne `10020031.txt` à `10020034.txt`. `pnpm test` signale un oubli.
 3. Publier la version : F-Droid la détecte grâce à son tag `v1.2.3`.
 
 F-Droid garde la signature de l'APK publié sur GitHub s'il obtient exactement le même en compilant. Les versions des outils doivent donc rester identiques dans la recette et dans `.github/actions/android-setup/action.yml` (`pnpm test` signale un écart). Le workflow `android trial` compile l'APK signé sans rien publier, pour comparer.
 
-Pour la première demande, une fois le tag `v1.0.9` publié : dans la recette, remplacer la valeur de `commit` par le hash complet (`git rev-parse v1.0.9^{commit}`), puis proposer la recette dans `metadata/` sur [fdroiddata](https://gitlab.com/fdroid/fdroiddata).
+Pour la première demande, une fois le tag `v1.0.10` publié : dans la recette, remplacer la valeur de `commit` par le hash complet (`git rev-parse v1.0.10^{commit}`), puis proposer la recette dans `metadata/` sur [fdroiddata](https://gitlab.com/fdroid/fdroiddata).
 
 ## 🚀 Fonctionnalités
 - **Gestion de listes de tâches :**

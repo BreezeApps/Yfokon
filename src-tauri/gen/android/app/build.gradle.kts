@@ -22,6 +22,10 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// Each APK needs its own number: ten times the one of tauri.conf.json, plus the rank of the architecture.
+// F-Droid computes the same ones (VercodeOperation in fdroid/fr.breezeapps.yfokon.yml)
+val baseVersionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt() * 10
+
 android {
     compileSdk = 37
     namespace = "fr.breezeapps.yfokon"
@@ -30,8 +34,13 @@ android {
         applicationId = "fr.breezeapps.yfokon"
         minSdk = 24
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
+        versionCode = baseVersionCode
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    productFlavors {
+        listOf("arm", "arm64", "x86", "x86_64").forEachIndexed { index, arch ->
+            getByName(arch) { versionCode = baseVersionCode + index + 1 }
+        }
     }
     signingConfigs {
         if (!keystoreProperties.isEmpty) {
