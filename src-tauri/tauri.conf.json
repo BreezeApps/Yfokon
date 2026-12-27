@@ -15,7 +15,8 @@
         "devtools": true,
         "title": "Yfokon",
         "width": 800,
-        "height": 600
+        "height": 600,
+        "visible": false
       }
     ],
     "security": {
