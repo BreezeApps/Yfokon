@@ -12,9 +12,9 @@ RepoType: git
 Repo: https://github.com/BreezeApps/Yfokon.git
 
 Builds:
-  - versionName: 1.0.10
-    versionCode: 10000101
-    commit: v1.0.10
+  - versionName: 1.0.11
+    versionCode: 10000111
+    commit: v1.0.11
     sudo:
       - apt-get update
       - apt-get install -y rustup npm build-essential
@@ -34,9 +34,9 @@ Builds:
       - pnpm tauri android build --apk --split-per-abi --target armv7
     ndk: 28.2.13676358
 
-  - versionName: 1.0.10
-    versionCode: 10000102
-    commit: v1.0.10
+  - versionName: 1.0.11
+    versionCode: 10000112
+    commit: v1.0.11
     sudo:
       - apt-get update
       - apt-get install -y rustup npm build-essential
@@ -56,9 +56,9 @@ Builds:
       - pnpm tauri android build --apk --split-per-abi --target aarch64
     ndk: 28.2.13676358
 
-  - versionName: 1.0.10
-    versionCode: 10000103
-    commit: v1.0.10
+  - versionName: 1.0.11
+    versionCode: 10000113
+    commit: v1.0.11
     sudo:
       - apt-get update
       - apt-get install -y rustup npm build-essential
@@ -77,9 +77,9 @@ Builds:
       - pnpm tauri android build --apk --split-per-abi --target i686
     ndk: 28.2.13676358
 
-  - versionName: 1.0.10
-    versionCode: 10000104
-    commit: v1.0.10
+  - versionName: 1.0.11
+    versionCode: 10000114
+    commit: v1.0.11
     sudo:
       - apt-get update
       - apt-get install -y rustup npm build-essential
@@ -108,5 +108,5 @@ VercodeOperation:
   - '%c * 10 + 3'
   - '%c * 10 + 4'
 UpdateCheckData: src-tauri/tauri.conf.json|"versionCode":\s*(\d+)|.|"version":\s*"([\d.]+)"
-CurrentVersion: 1.0.10
-CurrentVersionCode: 10000104
+CurrentVersion: 1.0.11
+CurrentVersionCode: 10000114
