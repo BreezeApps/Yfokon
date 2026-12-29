@@ -233,5 +233,14 @@
   "Share_Only_Look": "Ouvrir sans l'ajouter",
   "Share_Ignore": "Ignorer",
   "Share_Gone": "Ce lien de partage n'existe plus.",
-  "Share_Go_Home": "Aller à mes onglets"
+  "Share_Go_Home": "Aller à mes onglets",
+  "By_Date": "Par date",
+  "By_Date_Late": "En retard",
+  "By_Date_Empty": "Aucune tâche à afficher",
+  "By_Date_Show_Done": "Afficher les tâches terminées",
+  "Exclusions": "Exclure des onglets ou des listes",
+  "Exclusions_Help": "Les onglets et les listes cochés n’apparaissent pas à l’endroit choisi.",
+  "Exclusions_Widget": "Widget",
+  "Exclusions_Notifications": "Notifications",
+  "Exclusions_Name": "Onglet ou liste"
 }

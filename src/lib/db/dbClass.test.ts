@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TestDb } from "@/test/sqlite";
 import type { Task } from "../types/Task";
+import { getExclusions, parseExclusions, setExclusions } from "../exclusions";
 import { DatabaseService } from "./dbClass";
 
 let db: TestDb;
@@ -149,5 +150,41 @@ describe("deletions", () => {
     await service.removeBoard(board.id);
     expect(await db.select("SELECT * FROM sync_deletions")).toEqual([{ uid, kind: "board" }]);
     expect(await service.getAllTasks()).toEqual([]);
+  });
+});
+
+describe("exclusions", () => {
+  const from = new Date("2026-01-01T00:00:00Z");
+
+  test("are saved even when the option does not exist yet", async () => {
+    await setExclusions(service, "notifications", ["b", "a", "a"]);
+    expect(await getExclusions(service, "notifications")).toEqual(["a", "b"]);
+    await setExclusions(service, "notifications", []);
+    expect(await getExclusions(service, "notifications")).toEqual([]);
+  });
+
+  test("leave out the due tasks of an excluded list or tab", async () => {
+    await addTask("Mine");
+    const otherBoard = (await service.getAllBoards())[1];
+    const otherList = await service.createCollection({ id: 0, board_id: otherBoard.id, names: "Autre", color: null });
+    await service.createTask({
+      id: 0, collection_id: otherList, task_order: 0, names: "Other",
+      descriptions: null, due_date: new Date("2026-01-03T10:00:00Z"), status: "pending",
+    });
+    const names = async (excluded: string[]) =>
+      (await service.getTasksDue(from, null, -1, excluded)).map((task) => task.names);
+    const list = await row("collections", listId);
+    const board = await row("boards", list.board_id);
+
+    expect(await names([])).toContain("Other");
+    expect(await names([list.uid])).toEqual(["Other"]);
+    expect(await names([board.uid])).toEqual(["Other"]);
+    expect(await names([otherBoard.uid!])).not.toContain("Other");
+  });
+
+  test("ignore an unreadable option", () => {
+    expect(parseExclusions("not json")).toEqual([]);
+    expect(parseExclusions('{"a":1}')).toEqual([]);
+    expect(parseExclusions('["a", 2]')).toEqual(["a"]);
   });
 });

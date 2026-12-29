@@ -29,6 +29,8 @@ export const notifications: {
   watch: (data) => (canScheduleNotifications ? () => {} : watchDueTasks(database(data))),
 };
 
+export const hasWidget: boolean = /Android/i.test(navigator.userAgent);
+
 export const dataFile: {
   getPath: () => Promise<string>;
   choose: () => Promise<string | null>;

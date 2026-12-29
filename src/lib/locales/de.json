@@ -233,5 +233,14 @@
   "Share_Only_Look": "Öffnen, ohne hinzuzufügen",
   "Share_Ignore": "Ignorieren",
   "Share_Gone": "Dieser Freigabelink existiert nicht mehr.",
-  "Share_Go_Home": "Zu meinen Tabs"
+  "Share_Go_Home": "Zu meinen Tabs",
+  "By_Date": "Nach Datum",
+  "By_Date_Late": "Überfällig",
+  "By_Date_Empty": "Keine Aufgaben anzuzeigen",
+  "By_Date_Show_Done": "Erledigte Aufgaben anzeigen",
+  "Exclusions": "Tabs oder Listen ausschließen",
+  "Exclusions_Help": "Markierte Tabs und Listen erscheinen nicht an der gewählten Stelle.",
+  "Exclusions_Widget": "Widget",
+  "Exclusions_Notifications": "Benachrichtigungen",
+  "Exclusions_Name": "Tab oder Liste"
 }

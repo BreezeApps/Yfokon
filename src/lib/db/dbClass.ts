@@ -158,7 +158,10 @@ export class DatabaseService implements DataStore {
   }
 
   async updateOption(key: string, newValue: string): Promise<void> {
-    await this.db?.execute("UPDATE options SET value = ? WHERE key = ?;", [newValue, key]);
+    await this.db?.execute(
+      "INSERT INTO options (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2;",
+      [key, newValue]
+    );
   }
 
   async removeOption(key: string): Promise<void> {
@@ -318,10 +321,16 @@ export class DatabaseService implements DataStore {
     return (await this.db?.select("SELECT * FROM tasks WHERE collection_id = ? ORDER BY task_order, uid;", [collectionId])) ?? [];
   }
 
-  async getTasksDue(from: Date, to: Date | null, limit = -1): Promise<Task[]> {
+  async getTasksDue(from: Date, to: Date | null, limit = -1, excluded: string[] = []): Promise<Task[]> {
     return (await this.db?.select(
-      "SELECT * FROM tasks WHERE status IS NOT 'done' AND due_date > ? AND (? IS NULL OR due_date <= ?) ORDER BY due_date LIMIT ?;",
-      [from.toISOString(), to?.toISOString() ?? null, to?.toISOString() ?? null, limit]
+      `SELECT * FROM tasks WHERE status IS NOT 'done' AND due_date > ?1 AND (?2 IS NULL OR due_date <= ?2)
+         AND collection_id NOT IN (
+           SELECT collections.id FROM collections JOIN boards ON boards.id = collections.board_id
+           WHERE collections.uid IN (SELECT value FROM json_each(?4))
+             OR boards.uid IN (SELECT value FROM json_each(?4))
+         )
+       ORDER BY due_date LIMIT ?3;`,
+      [from.toISOString(), to?.toISOString() ?? null, limit, JSON.stringify(excluded)]
     )) ?? [];
   }
 

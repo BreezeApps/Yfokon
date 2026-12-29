@@ -14,6 +14,8 @@ import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import org.json.JSONArray
+import org.json.JSONException
 
 private const val MAX_TASKS = 50
 
@@ -45,12 +47,19 @@ private class TasksWidgetFactory(private val context: Context) :
     if (!file.exists()) return emptyList()
 
     val keepFile = DatabaseErrorHandler { Log.e("TasksWidget", "The database looks corrupt") }
-    val query = "SELECT id, names, due_date FROM tasks WHERE status IS NOT 'done' " +
-      "ORDER BY due_date IS NULL, due_date, task_order, id LIMIT $MAX_TASKS"
     return SQLiteDatabase
       .openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY, keepFile)
       .use { db ->
-        db.rawQuery(query, null).use { cursor ->
+        val excluded = excludedUids(db)
+        val marks = excluded.joinToString(",") { "?" }
+        val filter = if (excluded.isEmpty()) "" else
+          "AND collections.uid NOT IN ($marks) AND boards.uid NOT IN ($marks) "
+        val query = "SELECT tasks.id, tasks.names, tasks.due_date FROM tasks " +
+          "JOIN collections ON collections.id = tasks.collection_id " +
+          "JOIN boards ON boards.id = collections.board_id " +
+          "WHERE tasks.status IS NOT 'done' $filter" +
+          "ORDER BY tasks.due_date IS NULL, tasks.due_date, tasks.task_order, tasks.id LIMIT $MAX_TASKS"
+        db.rawQuery(query, (excluded + excluded).toTypedArray()).use { cursor ->
           val result = mutableListOf<WidgetTask>()
           while (cursor.moveToNext()) {
             result += WidgetTask(
@@ -62,6 +71,17 @@ private class TasksWidgetFactory(private val context: Context) :
           result
         }
       }
+  }
+
+  private fun excludedUids(db: SQLiteDatabase): List<String> {
+    val value = db.rawQuery("SELECT value FROM options WHERE key = 'excluded.widget'", null)
+      .use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: return emptyList()
+    return try {
+      val list = JSONArray(value)
+      (0 until list.length()).mapNotNull { list.optString(it).takeIf(String::isNotEmpty) }
+    } catch (_: JSONException) {
+      emptyList()
+    }
   }
 
   private fun parseDate(date: String): Long? {

@@ -233,5 +233,14 @@
   "Share_Only_Look": "Open without adding it",
   "Share_Ignore": "Ignore",
   "Share_Gone": "This share link no longer exists.",
-  "Share_Go_Home": "Go to my tabs"
+  "Share_Go_Home": "Go to my tabs",
+  "By_Date": "By date",
+  "By_Date_Late": "Overdue",
+  "By_Date_Empty": "No tasks to show",
+  "By_Date_Show_Done": "Show completed tasks",
+  "Exclusions": "Exclude tabs or lists",
+  "Exclusions_Help": "Checked tabs and lists don’t appear in the chosen place.",
+  "Exclusions_Widget": "Widget",
+  "Exclusions_Notifications": "Notifications",
+  "Exclusions_Name": "Tab or list"
 }

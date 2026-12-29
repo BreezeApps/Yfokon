@@ -7,7 +7,7 @@ import { type DataStore } from "./lib/db/dataStore";
 import ErrorBoundary from "./components/ErrorBondary";
 import { Tabs } from "./components/Tab";
 import { TaskTooltip, type TaskTooltipHandle } from "./components/TaskTooltip";
-import { notifications } from "@platform/features";
+import { hasWidget, notifications } from "@platform/features";
 import { useSync } from "@platform/sync";
 import { confirm, message } from "@platform/system";
 import { contextMenu, ItemParams } from "react-contexify";
@@ -21,6 +21,15 @@ import { type Board } from "./lib/types/Board";
 import { ShareDialog } from "./components/ShareDialog";
 import { useShares } from "./Hooks/useShares";
 import { Button } from "./components/ui/button";
+import { ByDateView } from "./components/ByDateView";
+import { ExclusionsDialog } from "./components/ExclusionsDialog";
+import { type ExclusionTarget } from "./lib/exclusions";
+
+const EXCLUSION_TARGETS: ExclusionTarget[] = [
+  ...(hasWidget ? (["widget"] as const) : []),
+  ...(notifications ? (["notifications"] as const) : []),
+  "byDate",
+];
 
 function displayBoardMenu(event: React.MouseEvent, boardId: number) {
   contextMenu.show({ id: "board-menu", props: { boardId }, event });
@@ -67,6 +76,9 @@ function App({
   const [allBoards, setAllBoards] = useState<Board[]>([]);
   const [isEmpty, setIsEmpty] = useState<boolean>(false);
   const [sharedBoard, setSharedBoard] = useState<Board | null>(null);
+  const [byDate, setByDate] = useState<boolean>(false);
+  const [showExclusions, setShowExclusions] = useState<boolean>(false);
+  const [taskReadOnly, setTaskReadOnly] = useState<boolean>(false);
   const tooltip = useRef<TaskTooltipHandle>(null);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
@@ -75,6 +87,15 @@ function App({
   const { shareOf, roleOf, replace } = useShares(sync.sharing, sync.guestRole, allBoards);
   const openBoard = allBoards.find((board) => board.id === currentBoard);
   const readOnly = roleOf(openBoard) === "read";
+  const isReadOnly = useCallback((board: Board) => roleOf(board) === "read", [roleOf]);
+
+  const selectBoard = useCallback(
+    (id: number) => {
+      setByDate(false);
+      setCurrentBoard(id);
+    },
+    [setCurrentBoard],
+  );
 
   async function reloadDatabase() {
     await reloadDb();
@@ -95,7 +116,7 @@ function App({
       name: name,
       color: color || null,
     });
-    setCurrentBoard(id);
+    selectBoard(id);
     reload();
   };
 
@@ -229,6 +250,10 @@ function App({
   const editTask = useCallback(
     async (task_id: number) => {
       const task = await dbService?.getTaskById(task_id);
+      const collection = task ? await dbService.getCollectionById(task.collection_id) : null;
+      setTaskReadOnly(
+        roleOf(allBoards.find((board) => board.id === collection?.board_id)) === "read",
+      );
       setInfoType("task");
       setEditInfo({
         id: task_id,
@@ -258,7 +283,7 @@ function App({
       });
       setShowModal(true);
     },
-    [dbService],
+    [dbService, roleOf, allBoards],
   );
 
   async function handleTaskItemClick({ id, props }: ItemParams<any, any>) {
@@ -330,6 +355,14 @@ function App({
           setShow={setShowConfig}
           onSaved={reload}
           syncSettings={sync.settings}
+          openExclusions={() => setShowExclusions(true)}
+        />
+        <ExclusionsDialog
+          dbService={dbService}
+          targets={EXCLUSION_TARGETS}
+          open={showExclusions}
+          onClose={() => setShowExclusions(false)}
+          onSaved={reload}
         />
       </ErrorBoundary>
       <div
@@ -341,7 +374,9 @@ function App({
           currentBoard={currentBoard}
           allBoards={allBoards}
           reload={reload}
-          setCurrentBoard={setCurrentBoard}
+          setCurrentBoard={selectBoard}
+          byDate={byDate}
+          openByDate={() => setByDate(true)}
           handleCreateBoard={handleCreateBoard}
           contextMenu={displayBoardMenu}
           setShowConfig={setShowConfig}
@@ -357,7 +392,7 @@ function App({
         previousData={editInfo}
         open={showModal}
         setOpen={setShowModal}
-        readOnly={readOnly && infoType !== "board"}
+        readOnly={infoType === "task" ? taskReadOnly : readOnly && infoType !== "board"}
       />
       <ShareDialog
         board={sharedBoard}
@@ -368,7 +403,7 @@ function App({
         openSettings={() => setShowConfig(true)}
       />
       <div className="flex-1 min-h-0 overflow-auto dark:bg-gray-900 text-gray-900 dark:text-white">
-        {isEmpty && !isGuest && (
+        {!byDate && isEmpty && !isGuest && (
           <div className="flex flex-col items-center gap-4 p-12 text-center">
             <p className="text-lg">{t("No_Tab")}</p>
             <Button
@@ -378,17 +413,31 @@ function App({
             </Button>
           </div>
         )}
-        <ListContainer
-          dbService={dbService}
-          board={openBoard}
-          readOnly={readOnly}
-          reloadKey={reloadKey}
-          reload={reload}
-          contextMenuCollection={displayCollectionMenu}
-          contextMenuTask={displayTaskMenu}
-          editTask={editTask}
-          tooltip={tooltip}
-        />
+        {byDate ? (
+          <ByDateView
+            dbService={dbService}
+            boards={allBoards}
+            reloadKey={reloadKey}
+            reload={reload}
+            isReadOnly={isReadOnly}
+            contextMenuTask={displayTaskMenu}
+            editTask={editTask}
+            tooltip={tooltip}
+            openExclusions={() => setShowExclusions(true)}
+          />
+        ) : (
+          <ListContainer
+            dbService={dbService}
+            board={openBoard}
+            readOnly={readOnly}
+            reloadKey={reloadKey}
+            reload={reload}
+            contextMenuCollection={displayCollectionMenu}
+            contextMenuTask={displayTaskMenu}
+            editTask={editTask}
+            tooltip={tooltip}
+          />
+        )}
       </div>
       <TaskTooltip ref={tooltip} />
       <ContextMenu

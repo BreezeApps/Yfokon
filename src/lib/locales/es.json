@@ -233,5 +233,14 @@
   "Share_Only_Look": "Abrir sin añadirla",
   "Share_Ignore": "Ignorar",
   "Share_Gone": "Este enlace ya no existe.",
-  "Share_Go_Home": "Ir a mis pestañas"
+  "Share_Go_Home": "Ir a mis pestañas",
+  "By_Date": "Por fecha",
+  "By_Date_Late": "Atrasadas",
+  "By_Date_Empty": "No hay tareas que mostrar",
+  "By_Date_Show_Done": "Mostrar las tareas completadas",
+  "Exclusions": "Excluir pestañas o listas",
+  "Exclusions_Help": "Las pestañas y listas marcadas no aparecen en el lugar elegido.",
+  "Exclusions_Widget": "Widget",
+  "Exclusions_Notifications": "Notificaciones",
+  "Exclusions_Name": "Pestaña o lista"
 }

@@ -161,7 +161,7 @@ export class RemoteStore implements DataStore {
   }
 
   private toCollection = (row: RemoteCollection): Collection => ({
-    id: this.idOf(row.uid), board_id: this.idOf(row.board_uid), names: row.names, color: row.color,
+    id: this.idOf(row.uid), uid: row.uid, board_id: this.idOf(row.board_uid), names: row.names, color: row.color,
   });
 
   async createCollection({ board_id, names, color }: Collection): Promise<number> {
@@ -196,6 +196,10 @@ export class RemoteStore implements DataStore {
     return sorted(this.collections.values(), (row) => row.created_at)
       .filter((row) => row.board_uid === boardUid)
       .map(this.toCollection);
+  }
+
+  async getAllCollections(): Promise<Collection[]> {
+    return sorted(this.collections.values(), (row) => row.created_at).map(this.toCollection);
   }
 
   private toTask = (row: RemoteTask): Task => ({
@@ -287,5 +291,9 @@ export class RemoteStore implements DataStore {
   async getTasksByBoard(boardId: number): Promise<Task[]> {
     const uid = this.uids.get(boardId);
     return this.tasksWhere((row) => this.collections.get(row.collection_uid)?.board_uid === uid);
+  }
+
+  async getAllTasks(): Promise<Task[]> {
+    return this.tasksWhere(() => true);
   }
 }
