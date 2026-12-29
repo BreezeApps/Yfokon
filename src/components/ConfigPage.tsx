@@ -34,9 +34,10 @@ type props = {
   reloadDb: () => Promise<void>;
   onSaved: () => void;
   syncSettings: ReactNode;
+  openExclusions: () => void;
 };
 
-export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSettings }: props) {
+export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSettings, openExclusions }: props) {
   const [dbPath, setDbPath] = useState<string | null>("");
   const [language, setLanguage] = useState<string>("");
   const [theme, setTheme] = useState<Theme>("system");
@@ -174,6 +175,11 @@ export function ConfigPage({ dbService, show, setShow, reloadDb, onSaved, syncSe
               onCheckedChange={(checked) => setNotifications(checked === true)}
             />
             <Label htmlFor="notifications">{t("Due_Notifications")}</Label>
+          </div>
+          <div className="flex items-center">
+            <Button type="button" variant="secondary" onClick={openExclusions}>
+              {t("Exclusions")}
+            </Button>
           </div>
         </div>
         {show && syncSettings}

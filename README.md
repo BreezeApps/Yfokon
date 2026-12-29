@@ -4,13 +4,12 @@
 ![Tauri](https://img.shields.io/badge/Tauri-47848F?style=flat-square&logo=tauri&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Android-lightgrey?style=flat-square)
 ![Release](https://img.shields.io/github/v/release/BreezeApps/yfokon?style=flat-square)
-![Website](https://img.shields.io/badge/Website-https://breezeapps.marvideo.fr/Yfokon-0a0a0a?style=flat-square&logo=google-chrome&link=https://breezeapps.github.io/Yfokon/)
 ![GitHub Downloads](https://img.shields.io/github/downloads/BreezeApps/Yfokon/total?label=Number%20of%20downloads)
 
 **Yfokon** est une application développée en **Tauri** qui permet de créer et gérer des listes de tâches. L’application est disponible pour Windows, Linux et Android.
 
 ## 📥 Installation
-Pour utiliser l'application, rendez-vous sur [https://breezeapps.marvideo.fr/yfokon/](https://breezeapps.marvideo.fr/yfokon/) ou sur [Github Release](https://github.com/BreezeApps/Yfokon/releases/latest) pour télécharger la version adaptée à votre système.
+Pour utiliser l'application, rendez-vous sur [Github Release](https://github.com/BreezeApps/Yfokon/releases/latest) pour télécharger la version adaptée à votre système.
 
 ## 🤝 Contribuer
 Suivez les étapes ci-dessous pour mettre en place le projet en local, explorer le code et proposer des améliorations.
@@ -87,10 +86,11 @@ Pour la première demande, une fois le tag `v1.0.10` publié : dans la recette, 
 - **Multi-plateforme :** Compatible avec Windows, Linux et Android.
 
 ## 🖼️ Aperçu
-<img src="https://breezeapps.marvideo.fr/yfokon/assets/screenshots.png" width="1000"/>
+<img src="fastlane/metadata/android/fr-FR/images/phoneScreenshots/1.png" width="250"/>
+<img src="fastlane/metadata/android/fr-FR/images/phoneScreenshots/2.png" width="250"/>
+<img src="fastlane/metadata/android/fr-FR/images/phoneScreenshots/3.png" width="250"/>
 
 ## 🔗 Liens utiles
-- **Site web :** [https://breezeapps.marvideo.fr/yfokon/](https://breezeapps.marvideo.fr/yfokon/)
 - **Documentation :** [https://github.com/BreezeApps/Yfokon/wiki](https://github.com/BreezeApps/Yfokon/wiki)
 - **Communauté :** [https://github.com/BreezeApps/Yfokon/discussions](https://github.com/BreezeApps/Yfokon/discussions)
 

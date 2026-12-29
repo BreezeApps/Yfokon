@@ -216,7 +216,7 @@ async fn someone_who_never_logged_in_gets_the_board_at_their_first_login() {
     assert_eq!(tasks(&other.all().await), ["Pain"]);
     let (_, shares) = other.ask(Method::GET, "/api/shares", json!(null)).await;
     assert_eq!(shares, json!([{ "board_uid": "b", "role": "read", "owner": EMAIL,
-        "members": [], "link": null }]));
+        "members": [], "links": [], "link": null }]));
 }
 
 #[tokio::test]
@@ -322,4 +322,94 @@ async fn a_restore_does_not_bring_back_what_was_stopped() {
     assert_eq!(guest_sync(&server, &token, json!({})).await.0, StatusCode::NOT_FOUND);
     assert_eq!(tasks(&other.all().await), Vec::<String>::new());
     assert_eq!(tasks(&owner.all().await), ["Pain", "Secret"]);
+}
+
+fn token_of(link: &Value) -> String {
+    link["token"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn a_board_keeps_several_links_and_removes_one_at_a_time() {
+    let server = TestServer::start().await;
+    let owner = owner(&server).await;
+    let (status, share) = owner.ask(Method::POST, "/api/boards/b/links",
+        json!({ "access": "public", "role": "read" })).await;
+    assert_eq!(status, StatusCode::OK, "{share}");
+    let public = token_of(&share["links"][0]);
+    let (_, share) = owner.ask(Method::POST, "/api/boards/b/links",
+        json!({ "access": "account", "role": "edit" })).await;
+    let links = share["links"].as_array().unwrap();
+    assert_eq!(links.len(), 2);
+    let account = token_of(&links[1]);
+    assert_eq!((&links[1]["access"], &links[1]["role"]), (&json!("account"), &json!("edit")));
+    assert_eq!(links[1]["url"], json!(format!("{}/#share={account}", server.url)));
+    assert_eq!(token_of(&share["link"]), public);
+
+    let path = format!("/api/boards/b/links/{public}");
+    let (_, share) = owner.ask(Method::PUT, &path, json!({ "access": "public", "role": "edit" })).await;
+    assert_eq!(share["links"][0]["role"], json!("edit"));
+    assert_eq!(guest_sync(&server, &public, json!({})).await.0, StatusCode::OK);
+
+    let (_, share) = owner.ask(Method::DELETE, &path, json!(null)).await;
+    assert_eq!(share["links"].as_array().unwrap().len(), 1);
+    assert_eq!(token_of(&share["links"][0]), account);
+    assert_eq!(guest_sync(&server, &public, json!({})).await.0, StatusCode::NOT_FOUND);
+    let (status, _) = owner.ask(Method::PUT, &path, json!({ "access": "public", "role": "read" })).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let other = Device::new(&server, OTHER).await;
+    let theirs = format!("/api/boards/b/links/{account}");
+    assert_eq!(other.ask(Method::DELETE, &theirs, json!(null)).await.1["links"], json!([]));
+    let (_, shares) = owner.ask(Method::GET, "/api/shares", json!(null)).await;
+    assert_eq!(shares[0]["links"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_board_has_at_most_twenty_links() {
+    let server = TestServer::start().await;
+    let owner = owner(&server).await;
+    let body = json!({ "access": "public", "role": "read" });
+    for _ in 0..20 {
+        assert_eq!(owner.ask(Method::POST, "/api/boards/b/links", body.clone()).await.0, StatusCode::OK);
+    }
+    let (status, error) = owner.ask(Method::POST, "/api/boards/b/links", body).await;
+    assert_eq!((status, &error["error"]), (StatusCode::CONFLICT, &json!("too_many_links")));
+}
+
+#[tokio::test]
+async fn the_search_finds_allowed_users_from_three_letters() {
+    let server = TestServer::start().await;
+    for email in ["autrui@exemple.fr", "au_tre@exemple.fr", "a1@exemple.fr", "a2@exemple.fr",
+                  "a3@exemple.fr", "a4@exemple.fr", "a5@exemple.fr", "a6@exemple.fr"] {
+        server.state.db().execute("INSERT INTO allowed_emails VALUES (?1, 0)", [email]).unwrap();
+    }
+    let owner = Device::new(&server, EMAIL).await;
+    let search = async |typed: &str| {
+        let path = format!("/api/users?q={}", typed.replace('%', "%25"));
+        owner.ask(Method::GET, &path, json!(null)).await.1
+    };
+    assert_eq!(search("au").await, json!([]));
+    assert_eq!(search(" AUT").await, json!(["autre@exemple.fr", "autrui@exemple.fr"]));
+    assert_eq!(search("au_").await, json!(["au_tre@exemple.fr"]));
+    assert_eq!(search("a%e").await, json!([]));
+    assert_eq!(search("moi").await, json!([]));
+    assert_eq!(search("che").await, json!([ADMIN]));
+    assert_eq!(search("a@e").await, json!([]));
+    assert_eq!(search("a1@").await, json!(["a1@exemple.fr"]));
+    assert_eq!(search("exe").await, json!([]));
+    let (status, _) = server.client.get(format!("{}/api/users?q=aut", server.url)).send().await
+        .map(|answer| (answer.status(), ())).unwrap();
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn the_search_gives_at_most_five_users() {
+    let server = TestServer::start().await;
+    for n in 0..8 {
+        server.state.db().execute("INSERT INTO allowed_emails VALUES (?1, 0)", [format!("ami{n}@exemple.fr")]).unwrap();
+    }
+    let owner = Device::new(&server, EMAIL).await;
+    let (_, found) = owner.ask(Method::GET, "/api/users?q=ami", json!(null)).await;
+    assert_eq!(found.as_array().unwrap().len(), 5);
+    assert_eq!(found[0], json!("ami0@exemple.fr"));
 }

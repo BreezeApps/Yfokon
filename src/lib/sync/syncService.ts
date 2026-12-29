@@ -298,8 +298,11 @@ export class SyncService {
   readonly sharing: SharingActions = {
     list: async () => (this.saved ? await this.api(this.saved).shares() : []),
     setMember: (uid, email, role) => this.share((api) => api.setMember(uid, email, role)),
-    setLink: (uid, access, role) => this.share((api) => api.setLink(uid, access, role)),
-    removeLink: (uid) => this.share((api) => api.removeLink(uid)),
+    searchUsers: async (typed) => (this.saved ? await this.api(this.saved).searchUsers(typed) : []),
+    addLink: (uid, access, role) => this.share((api) => api.addLink(uid, access, role)),
+    changeLink: (uid, token, access, role) =>
+      this.share((api) => api.changeLink(uid, token, access, role)),
+    removeLink: (uid, token) => this.share((api) => api.removeLink(uid, token)),
   };
 
   private async share(action: (api: Api) => Promise<Share>): Promise<Share> {

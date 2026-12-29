@@ -13,7 +13,7 @@ type props = {
 
 const CONTACT_INFO = {
   email: "me@marvideo.fr",
-  website: "https://marvideo.fr",
+  website: "https://plinkk.fr/p/marvideo",
 };
 
 export function AboutPage({ show, setShow }: props) {
@@ -142,7 +142,7 @@ export function AboutPage({ show, setShow }: props) {
             >
               <Globe size={iconSize.lg} className="text-purple-600 dark:text-purple-400 shrink-0 group-hover:scale-110 transition-transform" />
               <span className="text-purple-600 dark:text-purple-400 group-hover:underline font-medium text-sm sm:text-base break-all">
-                {CONTACT_INFO.website} (In Maintenance)
+                {CONTACT_INFO.website}
               </span>
             </a>
           </div>

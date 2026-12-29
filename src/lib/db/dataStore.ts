@@ -17,6 +17,7 @@ export interface DataStore {
   removeCollection(id: number): Promise<void>;
   getCollectionById(id: number): Promise<Collection | null>;
   getCollectionsByBoard(boardId: number): Promise<Collection[]>;
+  getAllCollections(): Promise<Collection[]>;
 
   createTask(task: Task): Promise<void>;
   updateTask(task: Task): Promise<void>;
@@ -29,4 +30,5 @@ export interface DataStore {
   getTaskById(id: number): Promise<Task | null>;
   getTasksByCollection(collectionId: number): Promise<Task[]>;
   getTasksByBoard(boardId: number): Promise<Task[]>;
+  getAllTasks(): Promise<Task[]>;
 }

@@ -83,8 +83,10 @@ export function useSync(
         : {
             list: () => api.shares(),
             setMember: (uid, email, role) => api.setMember(uid, email, role),
-            setLink: (uid, access, role) => api.setLink(uid, access, role),
-            removeLink: (uid) => api.removeLink(uid),
+            searchUsers: (typed) => api.searchUsers(typed),
+            addLink: (uid, access, role) => api.addLink(uid, access, role),
+            changeLink: (uid, token, access, role) => api.changeLink(uid, token, access, role),
+            removeLink: (uid, token) => api.removeLink(uid, token),
           },
     [api, guestRole],
   );

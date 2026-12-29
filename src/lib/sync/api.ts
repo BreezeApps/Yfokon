@@ -11,6 +11,7 @@ export type FailureReason =
   | "unknown_person"
   | "already_there"
   | "too_many_members"
+  | "too_many_links"
   | "too_many_requests"
   | "server";
 
@@ -32,7 +33,12 @@ const REASONS: Record<number, FailureReason> = {
   429: "too_many_requests",
 };
 
-const NAMED: FailureReason[] = ["unknown_person", "already_there", "too_many_members"];
+const NAMED: FailureReason[] = [
+  "unknown_person",
+  "already_there",
+  "too_many_members",
+  "too_many_links",
+];
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -119,12 +125,20 @@ export class Api {
     return this.request<Share>("PUT", `/api/boards/${boardUid}/members`, { email, role });
   }
 
-  setLink(boardUid: string, access: Access, role: Role) {
-    return this.request<Share>("PUT", `/api/boards/${boardUid}/link`, { access, role });
+  searchUsers(typed: string) {
+    return this.request<string[]>("GET", `/api/users?q=${encodeURIComponent(typed)}`);
   }
 
-  removeLink(boardUid: string) {
-    return this.request<Share>("DELETE", `/api/boards/${boardUid}/link`);
+  addLink(boardUid: string, access: Access, role: Role) {
+    return this.request<Share>("POST", `/api/boards/${boardUid}/links`, { access, role });
+  }
+
+  changeLink(boardUid: string, token: string, access: Access, role: Role) {
+    return this.request<Share>("PUT", `/api/boards/${boardUid}/links/${token}`, { access, role });
+  }
+
+  removeLink(boardUid: string, token: string) {
+    return this.request<Share>("DELETE", `/api/boards/${boardUid}/links/${token}`);
   }
 
   openShared(token: string) {

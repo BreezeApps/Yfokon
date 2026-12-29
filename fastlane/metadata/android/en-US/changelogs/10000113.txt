@@ -1,0 +1,3 @@
+* New "By date" tab: every task from every tab, sorted by due date
+* Choose which tabs or lists stay out of the widget, the notifications and the "By date" tab
+* Clearer share dialog, with a user search and several links

@@ -8,6 +8,7 @@ import {
 } from "@tauri-apps/plugin-notification";
 import { t } from "i18next";
 import { type DatabaseService } from "./db/dbClass";
+import { getExclusions } from "./exclusions";
 import { getConfig, setConfig } from "@/platform/tauri/config";
 import { getDate } from "./i18n";
 import { isMobile } from "./platform";
@@ -32,7 +33,8 @@ async function replaceScheduled(dbService: DatabaseService) {
   await cancelAll();
   if (!(await areNotificationsEnabled())) return;
 
-  const tasks = await dbService.getTasksDue(new Date(), null, MAX_SCHEDULED);
+  const excluded = await getExclusions(dbService, "notifications");
+  const tasks = await dbService.getTasksDue(new Date(), null, MAX_SCHEDULED, excluded);
   if (tasks.length === 0) return;
   await createChannel({
     id: CHANNEL_ID,
@@ -74,7 +76,8 @@ async function notifyDue(dbService: DatabaseService) {
   if (typeof lastCheck !== "string") return;
   if (!(await areNotificationsEnabled())) return;
 
-  const tasks = await dbService.getTasksDue(new Date(lastCheck), now);
+  const excluded = await getExclusions(dbService, "notifications");
+  const tasks = await dbService.getTasksDue(new Date(lastCheck), now, -1, excluded);
   if (tasks.length === 0 || !(await isPermissionGranted())) return;
   if (tasks.length > MAX_MISSED) {
     sendNotification({

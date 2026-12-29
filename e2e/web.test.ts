@@ -125,8 +125,8 @@ describe("web data", () => {
     await web.createBoard({ id: 0, name: "Privé", color: null });
     const { uid } = (await web.getBoardById(board))!;
     const owner = new Api(server.url, server.addToken(`web-${count - 1}`), fetch);
-    const { link } = await owner.setLink(uid!, "public", "edit");
-    const token = link!.url.split("#share=")[1];
+    const { links } = await owner.addLink(uid!, "public", "edit");
+    const token = links[0].token;
 
     const visitorFailures: string[] = [];
     const visitor = new RemoteStore(new GuestApi(server.url, token, fetch), (reason) => visitorFailures.push(reason));
@@ -138,10 +138,10 @@ describe("web data", () => {
     await web.refresh();
     expect((await web.getTasksByBoard(board))[0].status).toBe("done");
 
-    await owner.setLink(uid!, "public", "read");
+    await owner.changeLink(uid!, token, "public", "read");
     await visitor.setTaskStatus(task.id, "pending");
     expect((await visitor.getTaskById(task.id))!.status).toBe("done");
-    await owner.removeLink(uid!);
+    await owner.removeLink(uid!, token);
     await expect(visitor.setTaskStatus(task.id, "pending")).rejects.toThrow();
     expect(visitorFailures).toEqual(["expired"]);
   });

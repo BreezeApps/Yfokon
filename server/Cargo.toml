@@ -8,7 +8,7 @@ license = "GPL-3.0-only"
 axum = "0.8.9"
 hex = "0.4.3"
 mime_guess = "2.0.5"
-openidconnect = { version = "4.1.0", features = ["accept-string-booleans"] }
+openidconnect = { version = "4.1.1", features = ["accept-string-booleans"] }
 rand = "0.10.5"
 rusqlite = { version = "0.44.0", features = ["bundled", "backup"] }
 rust-embed = "8.14.0"

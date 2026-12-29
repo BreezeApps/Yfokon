@@ -1,0 +1,3 @@
+* Nouvel onglet « Par date » : toutes les tâches de tous les onglets, triées par échéance
+* Choix des onglets ou listes à exclure du widget, des notifications et de l'onglet « Par date »
+* Fenêtre de partage plus claire, avec une recherche d'utilisateurs et plusieurs liens

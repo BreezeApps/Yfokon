@@ -6,7 +6,7 @@ import { MenuButton } from "./MenuButton";
 import { getTextColor } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { t } from "i18next";
-import { Users } from "lucide-react";
+import { CalendarDays, Users } from "lucide-react";
 import { Gears } from "@getpapillon/papicons"
 
 type props = {
@@ -29,6 +29,8 @@ type props = {
   isShared: (board: Board) => boolean;
   readOnly: boolean;
   isGuest: boolean;
+  byDate: boolean;
+  openByDate: () => void;
 };
 
 export function Tabs({
@@ -43,6 +45,8 @@ export function Tabs({
   isShared,
   readOnly,
   isGuest,
+  byDate,
+  openByDate,
 }: props) {
   const handleCreateCollection = async (
     _type: "board" | "collection" | "task",
@@ -67,6 +71,36 @@ export function Tabs({
       <div className="flex items-center justify-between w-full min-w-0">
         <div className="flex items-center flex-1 overflow-hidden">
           <div className="flex flex-1 overflow-x-auto">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={t("By_Date")}
+              aria-pressed={byDate}
+              onClick={openByDate}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && e.target === e.currentTarget) openByDate();
+              }}
+              className="flex shrink-0 items-center justify-center gap-1.5"
+              style={{
+                height: isMobile ? "44px" : "34px",
+                padding: "0 10px",
+                margin: "1px 0 0 0",
+                border: "1px solid gray",
+                borderBottom: byDate
+                  ? "0px solid var(--color-gray-800)"
+                  : "1px solid var(--color-gray-950)",
+                borderTopLeftRadius: "6px",
+                borderTopRightRadius: "6px",
+                cursor: "pointer",
+                background: byDate ? "var(--color-gray-700)" : "var(--color-gray-900)",
+                color: "white",
+                whiteSpace: "nowrap",
+                fontSize: window.innerWidth < 768 ? "0.75rem" : "1rem",
+              }}
+            >
+              <CalendarDays className="size-4 shrink-0" />
+              {window.innerWidth >= 768 && <span>{t("By_Date")}</span>}
+            </div>
             {allBoards.map((board, index) => (
                 <div
                   role="button"
@@ -92,7 +126,7 @@ export function Tabs({
                     margin: "1px 0 0 0",
                     border: "1px solid gray",
                     borderBottom:
-                      currentBoard === board.id
+                      !byDate && currentBoard === board.id
                         ? "0px solid var(--color-gray-800)"
                         : "1px solid var(--color-gray-950)",
                     borderTopLeftRadius: "6px",
@@ -110,7 +144,7 @@ export function Tabs({
                     <Users className="mr-1.5 size-4 shrink-0" role="img" aria-label={t("Share_Shared")} />
                   )}
                   <span className="truncate">{board.name}</span>
-                  {currentBoard === board.id ? (
+                  {!byDate && currentBoard === board.id ? (
                     <>
                     {!readOnly && (
                       <ModalForm
