@@ -74,10 +74,10 @@ Les applis à partir de la 1.0.9 demandent un serveur aussi récent : mettez d'a
 
 Menu de l'onglet (clic droit, ou ⋮ sur téléphone), « Partager l'onglet ». Seul son propriétaire peut le partager, en lecture ou en modification :
 
-- **Avec une personne**, par son adresse e-mail. Elle doit être autorisée sur le serveur. L'onglet apparaît parmi les siens, au plus tard à sa première connexion.
-- **Avec un lien**, à ouvrir **avec un compte** du serveur ou **sans compte**. Sans compte, toute personne qui a le lien voit l'onglet, et le modifie si vous l'avez permis.
+- **Avec un utilisateur** inscrit sur le serveur (une adresse autorisée par l'administrateur). Tapez au moins 3 caractères de son adresse e-mail et choisissez-le dans la liste, qui propose 5 adresses au plus. L'onglet apparaît parmi les siens, au plus tard à sa première connexion.
+- **Par un lien**, pour un **utilisateur inscrit** ou **sans compte**. Pour un utilisateur inscrit, quiconque a le lien et un compte sur le serveur peut ajouter l'onglet sans que vous l'ayez choisi. Sans compte, toute personne qui a le lien voit l'onglet, et le modifie si vous l'avez permis. Un onglet peut avoir jusqu'à 20 liens, chacun avec ses droits.
 
-Supprimer le lien le rend inutilisable, mais les personnes qui ont déjà ajouté l'onglet le gardent : retirez-les dans la liste. Une personne retirée ne reçoit plus rien, mais peut avoir copié ce qu'elle a vu.
+Pour retirer un utilisateur ou supprimer un lien, sélectionnez-le d'abord dans sa liste. Un lien supprimé ne marche plus, mais les utilisateurs qui ont déjà ajouté l'onglet le gardent : retirez-les dans la liste des utilisateurs autorisés. Un utilisateur retiré ne reçoit plus rien, mais peut avoir copié ce qu'il a vu.
 
 Supprimer un onglet qu'on a reçu, c'est seulement le quitter. Quand son propriétaire le supprime, ou que son compte est supprimé, il disparaît chez tout le monde.
 

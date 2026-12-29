@@ -205,8 +205,8 @@ describe("devices and the real server", () => {
     server.addAccount(guest);
     const friend = await Device.create(guest);
     const uid = (await pc.data.getAllBoards())[0].uid!;
-    const link = async (role: Role) => (await pc.api.setLink(uid, "account", role)).link!;
-    await friend.api.joinShared((await link("read")).url.split("#share=")[1]);
+    const link = async (role: Role) => (await pc.api.addLink(uid, "account", role)).links[0];
+    await friend.api.joinShared((await link("read")).token);
     await friend.sync();
     expect(await friend.view()).toEqual(await pc.view());
 
@@ -239,9 +239,9 @@ describe("devices and the real server", () => {
       for (let i = 0; i < 5; i++) await owner.addTask(list, `T${i}`, i);
       await owner.sync();
       const uid = (await owner.data.getAllBoards())[0].uid!;
-      const { link } = await owner.api.setLink(uid, "account", "edit");
+      const { links } = await owner.api.addLink(uid, "account", "edit");
       const editor = await Device.create(accounts[1]);
-      await editor.api.joinShared(link!.url.split("#share=")[1]);
+      await editor.api.joinShared(links[0].token);
       const devices = [owner, await Device.create(accounts[0]), editor, await Device.create(accounts[1])];
       for (const device of devices) await device.sync();
       for (let step = 0; step < 80; step++) {

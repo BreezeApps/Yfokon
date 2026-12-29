@@ -86,6 +86,12 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/shares", get(sharing::list))
         .route("/api/boards/{uid}/members", put(sharing::set_member))
         .route("/api/boards/{uid}/link", put(sharing::set_link).delete(sharing::remove_link))
+        .route("/api/boards/{uid}/links", post(sharing::add_link))
+        .route(
+            "/api/boards/{uid}/links/{token}",
+            put(sharing::change_link).delete(sharing::delete_link),
+        )
+        .route("/api/users", get(sharing::search_users))
         .route("/api/shared", post(sharing::open))
         .route("/api/shared/join", post(sharing::join))
         .route("/admin", get(admin::home))

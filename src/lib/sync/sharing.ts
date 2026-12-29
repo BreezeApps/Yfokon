@@ -8,14 +8,14 @@ export type Member = {
   pending: boolean;
 };
 
-export type ShareLink = { url: string; access: Access; role: Role };
+export type ShareLink = { token: string; url: string; access: Access; role: Role };
 
 export type Share = {
   board_uid: string;
   role: Role | "owner";
   owner: string | null;
   members: Member[];
-  link: ShareLink | null;
+  links: ShareLink[];
 };
 
 export type SharedBoard = {
@@ -30,6 +30,8 @@ export type SharedBoard = {
 export type SharingActions = {
   list(): Promise<Share[]>;
   setMember(boardUid: string, email: string, role: Role | null): Promise<Share>;
-  setLink(boardUid: string, access: Access, role: Role): Promise<Share>;
-  removeLink(boardUid: string): Promise<Share>;
+  searchUsers(typed: string): Promise<string[]>;
+  addLink(boardUid: string, access: Access, role: Role): Promise<Share>;
+  changeLink(boardUid: string, token: string, access: Access, role: Role): Promise<Share>;
+  removeLink(boardUid: string, token: string): Promise<Share>;
 };

@@ -114,7 +114,23 @@ ALTER TABLE links ADD COLUMN return_to TEXT;
 ALTER TABLE links ADD COLUMN grant_hash TEXT;
 ";
 
-const VERSION: i64 = 3;
+const LINKS: &str = "
+CREATE TABLE share_links_new (
+  token TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  board_uid TEXT NOT NULL,
+  access TEXT NOT NULL CHECK (access IN ('public', 'account')),
+  role TEXT NOT NULL CHECK (role IN ('read', 'edit')),
+  created_at INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO share_links_new (token, owner_id, board_uid, access, role)
+  SELECT token, owner_id, board_uid, access, role FROM share_links;
+DROP TABLE share_links;
+ALTER TABLE share_links_new RENAME TO share_links;
+CREATE INDEX share_links_board ON share_links (owner_id, board_uid);
+";
+
+const VERSION: i64 = 4;
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     prepare(Connection::open(path)?)
@@ -144,7 +160,10 @@ pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     if version < 2 {
         tx.execute_batch(ALLOWED_EMAILS)?;
     }
-    tx.execute_batch(SHARING)?;
+    if version < 3 {
+        tx.execute_batch(SHARING)?;
+    }
+    tx.execute_batch(LINKS)?;
     tx.pragma_update(None, "user_version", VERSION)?;
     tx.commit()
 }

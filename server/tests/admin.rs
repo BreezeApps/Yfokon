@@ -294,3 +294,32 @@ async fn access_removed_after_the_backup_stays_removed() {
     let refused = server.login_answer("/auth/login", User::new(FRIEND)).await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
 }
+
+#[test]
+fn a_database_of_the_third_version_keeps_its_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = db::path_in(dir.path());
+    let conn = db::open(&file).unwrap();
+    conn.execute_batch(
+        "INSERT INTO accounts (id, issuer, sub, email) VALUES ('a', 's', 'a', 'x');
+         DROP TABLE share_links;
+         CREATE TABLE share_links (
+           token TEXT PRIMARY KEY,
+           owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+           board_uid TEXT NOT NULL,
+           access TEXT NOT NULL CHECK (access IN ('public', 'account')),
+           role TEXT NOT NULL CHECK (role IN ('read', 'edit')),
+           UNIQUE (owner_id, board_uid));
+         INSERT INTO share_links VALUES ('jeton', 'a', 'b', 'public', 'edit');
+         PRAGMA user_version = 3;").unwrap();
+    drop(conn);
+
+    let conn = db::open(&file).unwrap();
+    assert!(db::is_ours(&conn));
+    conn.execute("INSERT INTO share_links VALUES ('autre', 'a', 'b', 'account', 'read', 5)", []).unwrap();
+    let found: Vec<(String, i64)> = conn
+        .prepare("SELECT token, created_at FROM share_links ORDER BY created_at").unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap()
+        .collect::<Result<_, _>>().unwrap();
+    assert_eq!(found, [("jeton".to_string(), 0), ("autre".to_string(), 5)]);
+}

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, named_params, params};
@@ -19,6 +19,9 @@ use crate::{
 };
 
 const MAX_MEMBERS: i64 = 100;
+const MAX_LINKS: i64 = 20;
+const SEARCH_MIN: usize = 3;
+const SEARCH_MAX: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -354,6 +357,7 @@ const NOT_SHAREABLE: ApiError = ApiError(StatusCode::NOT_FOUND, "not_found");
 const UNKNOWN_PERSON: ApiError = ApiError(StatusCode::UNPROCESSABLE_ENTITY, "unknown_person");
 const OWN_BOARD: ApiError = ApiError(StatusCode::CONFLICT, "already_there");
 const TOO_MANY_MEMBERS: ApiError = ApiError(StatusCode::CONFLICT, "too_many_members");
+const TOO_MANY_LINKS: ApiError = ApiError(StatusCode::CONFLICT, "too_many_links");
 
 fn describe(db: &Connection, state: &AppState, owner: &str, board: &str) -> rusqlite::Result<Value> {
     let members = db
@@ -369,21 +373,25 @@ fn describe(db: &Connection, state: &AppState, owner: &str, board: &str) -> rusq
             }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let link = db
+    let links = db
         .prepare_cached(
-            "SELECT token, access, role FROM share_links WHERE owner_id = ?1 AND board_uid = ?2",
+            "SELECT token, access, role FROM share_links WHERE owner_id = ?1 AND board_uid = ?2
+             ORDER BY created_at, rowid",
         )?
-        .query_row([owner, board], |row| {
-            let url = format!("{}/#share={}", state.config.public_url, row.get::<_, String>(0)?);
+        .query_map([owner, board], |row| {
+            let token = row.get::<_, String>(0)?;
             Ok(json!({
-                "url": url,
+                "url": format!("{}/#share={token}", state.config.public_url),
+                "token": token,
                 "access": row.get::<_, String>(1)?,
                 "role": row.get::<_, String>(2)?,
             }))
-        })
-        .optional()?;
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let link = links.first().cloned();
     Ok(json!({
-        "board_uid": board, "role": "owner", "owner": null, "members": members, "link": link,
+        "board_uid": board, "role": "owner", "owner": null, "members": members,
+        "links": links, "link": link,
     }))
 }
 
@@ -411,6 +419,7 @@ pub async fn list(
                 "role": row.get::<_, String>(1)?,
                 "owner": row.get::<_, String>(2)?,
                 "members": [],
+                "links": [],
                 "link": null,
             }))
         })?
@@ -536,6 +545,27 @@ pub struct LinkOptions {
     role: Role,
 }
 
+fn access_name(access: Access) -> &'static str {
+    if access == Access::Public { "public" } else { "account" }
+}
+
+fn insert_link(db: &Connection, owner: &str, board: &str, options: &LinkOptions) -> Result<(), ApiError> {
+    let count: i64 = db.query_row(
+        "SELECT count(*) FROM share_links WHERE owner_id = ?1 AND board_uid = ?2",
+        [owner, board],
+        |row| row.get(0),
+    )?;
+    if count >= MAX_LINKS {
+        return Err(TOO_MANY_LINKS);
+    }
+    db.execute(
+        "INSERT INTO share_links (token, owner_id, board_uid, access, role, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![random_token(), owner, board, access_name(options.access), options.role.name(), now_ms()],
+    )?;
+    Ok(())
+}
+
 pub async fn set_link(
     State(state): State<Arc<AppState>>,
     credential: Credential,
@@ -545,14 +575,15 @@ pub async fn set_link(
     let db = state.db();
     let owner = &credential.account_id;
     check_owner(&db, owner, &board)?;
-    let access = if options.access == Access::Public { "public" } else { "account" };
-    db.execute(
-        "INSERT INTO share_links (token, owner_id, board_uid, access, role)
-         VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT (owner_id, board_uid) DO UPDATE SET access = excluded.access,
-           role = excluded.role",
-        params![random_token(), owner, board, access, options.role.name()],
+    let updated = db.execute(
+        "UPDATE share_links SET access = ?3, role = ?4 WHERE token = (
+           SELECT token FROM share_links WHERE owner_id = ?1 AND board_uid = ?2
+           ORDER BY created_at, rowid LIMIT 1)",
+        params![owner, board, access_name(options.access), options.role.name()],
     )?;
+    if updated == 0 {
+        insert_link(&db, owner, &board, &options)?;
+    }
     Ok(Json(describe(&db, &state, owner, &board)?))
 }
 
@@ -568,6 +599,91 @@ pub async fn remove_link(
         [owner, &board],
     )?;
     Ok(Json(describe(&db, &state, owner, &board)?))
+}
+
+pub async fn add_link(
+    State(state): State<Arc<AppState>>,
+    credential: Credential,
+    Path(board): Path<String>,
+    Json(options): Json<LinkOptions>,
+) -> Result<Json<Value>, ApiError> {
+    let db = state.db();
+    let owner = &credential.account_id;
+    check_owner(&db, owner, &board)?;
+    insert_link(&db, owner, &board, &options)?;
+    Ok(Json(describe(&db, &state, owner, &board)?))
+}
+
+pub async fn change_link(
+    State(state): State<Arc<AppState>>,
+    credential: Credential,
+    Path((board, token)): Path<(String, String)>,
+    Json(options): Json<LinkOptions>,
+) -> Result<Json<Value>, ApiError> {
+    let db = state.db();
+    let owner = &credential.account_id;
+    check_owner(&db, owner, &board)?;
+    let updated = db.execute(
+        "UPDATE share_links SET access = ?4, role = ?5
+         WHERE owner_id = ?1 AND board_uid = ?2 AND token = ?3",
+        params![owner, board, token, access_name(options.access), options.role.name()],
+    )?;
+    if updated == 0 {
+        return Err(ApiError::NOT_FOUND);
+    }
+    Ok(Json(describe(&db, &state, owner, &board)?))
+}
+
+pub async fn delete_link(
+    State(state): State<Arc<AppState>>,
+    credential: Credential,
+    Path((board, token)): Path<(String, String)>,
+) -> Result<Json<Value>, ApiError> {
+    let db = state.db();
+    let owner = &credential.account_id;
+    db.execute(
+        "DELETE FROM share_links WHERE owner_id = ?1 AND board_uid = ?2 AND token = ?3",
+        [owner, &board, &token],
+    )?;
+    Ok(Json(describe(&db, &state, owner, &board)?))
+}
+
+#[derive(Deserialize)]
+pub struct Search {
+    q: String,
+}
+
+pub async fn search_users(
+    State(state): State<Arc<AppState>>,
+    ClientIp(ip): ClientIp,
+    credential: Credential,
+    Query(Search { q }): Query<Search>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.limiter.allow(ip, "users", 120) {
+        return Err(ApiError::TOO_MANY);
+    }
+    let typed = normalize(&q);
+    if typed.chars().count() < SEARCH_MIN {
+        return Ok(Json(json!([])));
+    }
+    let own = normalize(&credential.email);
+    let pattern = format!("{}%", typed.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+    let mut found: Vec<String> = state
+        .db()
+        .prepare(
+            "SELECT email FROM allowed_emails WHERE email LIKE ?1 ESCAPE '\\' AND email <> ?2
+             ORDER BY email LIMIT ?3",
+        )?
+        .query_map(params![pattern, own, SEARCH_MAX as i64], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    for admin in &state.config.admin_emails {
+        if admin.starts_with(&typed) && *admin != own && !found.contains(admin) {
+            found.push(admin.clone());
+        }
+    }
+    found.sort();
+    found.truncate(SEARCH_MAX);
+    Ok(Json(json!(found)))
 }
 
 #[derive(Deserialize)]
